@@ -22,6 +22,7 @@
   const CAT = {
     '교육': { en: 'Education', cls: 'edu' },
     '행정': { en: 'Administration', cls: 'adm' },
+    '재정': { en: 'Finance', cls: 'bud' },
     '예산': { en: 'Budget', cls: 'bud' },
   };
 
@@ -213,7 +214,7 @@
     $('#pTitle').innerHTML = `${esc(inst.name)}<span>${esc(inst.ko)}</span>`;
     $('#pMeta').textContent = `질문 ${list.length}개${common ? ` (공통 ${common}개 포함)` : ''} · ${list.length} question${list.length === 1 ? '' : 's'}${common ? ` incl. ${common} common` : ''}`;
     const cats = [...new Set(list.map(r => r.cat).filter(Boolean))];
-    const order = ['교육', '행정', '예산'];
+    const order = ['교육', '행정', '재정', '예산'];
     cats.sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
     $('#filters').innerHTML = [['all', '전체', 'All']].concat(cats.map(c => [c, c, CAT[c]?.en || '']))
       .map(([k, ko, en]) => {
