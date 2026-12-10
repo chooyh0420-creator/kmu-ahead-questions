@@ -39,21 +39,89 @@
   const stripNo = (s) => String(s ?? '').replace(/^\s*\d+\s*[.)]\s*/, '').trim();
 
   /* ── 지도 · Map ───────────────────────────────── */
-  const map = L.map('map', { zoomControl: true, attributionControl: true, zoomSnap: 0.25, worldCopyJump: false })
-    .setView([37.62, -122.25], 9);
+  // 지도 범위: 베이 지역을 벗어나지 않게 · keep the view inside the Bay Area
+  const REGION = L.latLngBounds([[37.05, -122.95], [38.15, -121.55]]);
+  const MAX_Z = 18;
+  const map = L.map('map', {
+    zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 110, worldCopyJump: false,
+    maxBounds: REGION, maxBoundsViscosity: 0.85, maxZoom: MAX_Z,
+    fadeAnimation: true, inertia: true, inertiaDeceleration: 2600
+  }).setView([37.62, -122.25], 10);
+  const tileOpts = { updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4 };
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
+    ...tileOpts, maxZoom: MAX_Z, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
   }).addTo(map);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 12, opacity: 0.85
+    ...tileOpts, maxZoom: 12, opacity: 0.85
   }).addTo(map);
   map.zoomControl.setPosition('topright');
+
+  // 최소 축소 = 화면이 지역 안에 꽉 차는 배율 · min zoom so the view never leaves the region
+  const setMinZoom = () => {
+    const z = map.getBoundsZoom(REGION, true);
+    map.setMinZoom(Math.ceil(z * 4) / 4);
+  };
+  setMinZoom();
+
+  // 애플식 고무줄 바운스 · Apple-style rubber-band bounce at the zoom limits
+  const mapEl = document.getElementById('map');
+  let rubber = 0, rubberTimer = null;
+  const SPRING = 'transform .55s cubic-bezier(.34,1.56,.64,1)';
+  function stretch(dir, amount, origin) {
+    // dir: -1 = 더 축소하려 함, +1 = 더 확대하려 함
+    rubber = Math.min(1, rubber + amount);
+    const k = 1 - Math.exp(-rubber * 2.2);          // 당길수록 덜 늘어남
+    const scale = dir < 0 ? 1 - 0.09 * k : 1 + 0.07 * k;
+    mapEl.style.transition = 'none';
+    if (origin) mapEl.style.transformOrigin = `${origin.x}px ${origin.y}px`;
+    mapEl.style.transform = `scale(${scale})`;
+    clearTimeout(rubberTimer);
+    rubberTimer = setTimeout(release, 140);
+  }
+  function release() {
+    rubber = 0;
+    mapEl.style.transition = SPRING;
+    mapEl.style.transform = 'scale(1)';
+  }
+  const atMin = () => map.getZoom() <= map.getMinZoom() + 0.01;
+  const atMax = () => map.getZoom() >= map.getMaxZoom() - 0.01;
+  mapEl.addEventListener('wheel', e => {
+    const out = e.deltaY > 0;
+    if ((out && atMin()) || (!out && atMax())) {
+      e.preventDefault(); e.stopPropagation();
+      stretch(out ? -1 : 1, Math.min(0.35, Math.abs(e.deltaY) / 600), { x: e.clientX, y: e.clientY });
+    }
+  }, { capture: true, passive: false });
+  // 두 손가락 핀치 · pinch on touch screens
+  let pinch0 = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  mapEl.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch0 = dist(e.touches); }, { passive: true });
+  mapEl.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2 || !pinch0) return;
+    const r = dist(e.touches) / pinch0;
+    const mid = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+    if (r < 1 && atMin()) { rubber = 0; stretch(-1, (1 - r) * 1.5, mid); }
+    else if (r > 1 && atMax()) { rubber = 0; stretch(1, (r - 1) * 1.5, mid); }
+  }, { passive: true });
+  mapEl.addEventListener('touchend', () => { pinch0 = 0; if (mapEl.style.transform && mapEl.style.transform !== 'scale(1)') release(); }, { passive: true });
+  // 줌 버튼(−)을 끝에서 더 누를 때도 살짝 튕기기
+  map.zoomControl.getContainer().addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a) return;
+    if (a.classList.contains('leaflet-control-zoom-out') && atMin()) stretch(-1, 0.4);
+    if (a.classList.contains('leaflet-control-zoom-in') && atMax()) stretch(1, 0.4);
+  });
+
+  // 움직이는 동안 무거운 효과 끄기 · drop heavy effects while the map moves
+  let moveT;
+  map.on('movestart zoomstart', () => { clearTimeout(moveT); document.body.classList.add('moving'); });
+  map.on('moveend zoomend', () => { clearTimeout(moveT); moveT = setTimeout(() => document.body.classList.remove('moving'), 120); });
 
   const bounds = L.latLngBounds(INST.map(i => i.ll));
   const overview = (animate = true) => {
     const isMobile = innerWidth < 720;
     const opts = { paddingTopLeft: [isMobile ? 40 : 520, isMobile ? 190 : 140], paddingBottomRight: [60, isMobile ? 120 : 150] };
-    if (animate) map.flyToBounds(bounds, { ...opts, duration: 1.6, easeLinearity: 0.2 });
+    if (animate) map.flyToBounds(bounds, { ...opts, duration: 1.4, easeLinearity: 0.25 });
     else map.fitBounds(bounds, opts);
   };
 
@@ -175,7 +243,10 @@
       flyTo(inst);
       // 지도가 당겨진 뒤 질문이 올라오도록 · questions rise after the fly-in
       $('#qList').innerHTML = '';
-      setTimeout(() => current === key && renderList(), 650);
+      let done = false;
+      const go = () => { if (done) return; done = true; map.off('moveend', go); current === key && renderList(); };
+      map.once('moveend', go);
+      setTimeout(go, 2300);
     }
     renderHead(inst);
   }
@@ -198,7 +269,7 @@
     const targetY = Math.max(90, (H - panelH) * 0.62);     // 핀이 패널 위쪽에 보이도록
     const p = map.project(inst.ll, zoom);
     const center = map.unproject(p.add([0, H / 2 - targetY]), zoom);
-    map.flyTo(center, zoom, { duration: 1.9, easeLinearity: 0.15 });
+    map.flyTo(center, zoom, { duration: 1.6, easeLinearity: 0.2 });
   }
 
   function listFor(key) {
@@ -286,5 +357,5 @@
   refresh();
   setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  addEventListener('resize', () => { if (!current) overview(false); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { setMinZoom(); if (!current) overview(false); }, 150); });
 })();

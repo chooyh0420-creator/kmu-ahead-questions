@@ -27,10 +27,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .brand-sub span{color:var(--faint);font-size:13px}
 .live{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--dim);
   padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
-.live i{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:pulse 2s infinite}
-.live.err i{background:#ff6b6b;animation:none}
+.live i{position:relative;width:8px;height:8px;border-radius:50%;background:#3ddc84}
+.live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:#3ddc84;animation:pulse 2s infinite;will-change:transform,opacity}
+.live.err i{background:#ff6b6b}.live.err i::after{display:none}
 .live b{font-weight:500}
-@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+@keyframes pulse{0%{transform:scale(1);opacity:.6}70%,100%{transform:scale(3);opacity:0}}
 body.open .brand{opacity:0;transform:translateY(-14px);pointer-events:none}
 
 .total{position:fixed;top:22px;right:24px;z-index:600;padding:14px 18px;border-radius:18px;
@@ -44,7 +45,7 @@ body.open .total{opacity:0;pointer-events:none}
 .pin{position:relative;width:0;height:0}
 .pin .dot{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;
   background:var(--accent);border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:transform .35s var(--ease)}
-.pin .dot::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(229,56,59,.7);animation:ring 2.2s infinite}
+.pin .dot::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(229,56,59,.7);animation:ring 2.2s infinite;will-change:transform,opacity}
 @keyframes ring{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.6);opacity:0}}
 .pin .tag{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;
   padding:9px 14px 9px 14px;border-radius:12px;background:rgba(255,255,255,.96);color:#111a2b;
@@ -87,8 +88,8 @@ body.open .dock{bottom:calc(min(70vh,720px) + 14px)}
 /* panel */
 .panel{position:fixed;left:50%;bottom:0;z-index:700;width:min(1080px,100vw);height:min(70vh,720px);
   transform:translate(-50%,105%);transition:transform .8s var(--ease);
-  background:linear-gradient(180deg,rgba(14,21,36,.9),rgba(9,14,25,.97));border:1px solid var(--line);border-bottom:0;
-  border-radius:26px 26px 0 0;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  background:linear-gradient(180deg,rgba(14,21,36,.96),rgba(9,14,25,.99));border:1px solid var(--line);border-bottom:0;
+  border-radius:26px 26px 0 0;will-change:transform;contain:layout paint;
   box-shadow:0 -24px 70px rgba(0,0,0,.5);display:flex;flex-direction:column}
 body.open .panel{transform:translate(-50%,0)}
 .grab{width:46px;height:5px;border-radius:9px;background:rgba(255,255,255,.22);margin:10px auto 0}
@@ -163,3 +164,11 @@ body.open .credit{opacity:0}
   .leaflet-control-zoom{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.q{opacity:1;transform:none}}
+
+/* 움직이는 동안 가벼운 모드 · lightweight while the map moves */
+body.moving .brand,body.moving .total,body.moving .dock{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,18,30,.9)}
+body.moving .pin .dot::after,body.moving .live i::after{animation-play-state:paused}
+.q-list{contain:content;-webkit-overflow-scrolling:touch}
+.q{will-change:transform,opacity}
+
+#map{transform-origin:50% 50%}
