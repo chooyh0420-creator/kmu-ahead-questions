@@ -40,7 +40,7 @@
 
   /* ── 지도 · Map ───────────────────────────────── */
   // 지도 범위: 베이 지역을 벗어나지 않게 · keep the view inside the Bay Area
-  const REGION = L.latLngBounds([[37.05, -122.95], [38.15, -121.55]]);
+  const REGION = L.latLngBounds([[36.4, -124.0], [38.9, -120.6]]);
   const MAX_Z = 18;
   const map = L.map('map', {
     zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 0.5,
@@ -57,10 +57,17 @@
   }).addTo(map);
   map.zoomControl.setPosition('topright');
 
-  // 최소 축소 = 화면이 지역 안에 꽉 차는 배율 · min zoom so the view never leaves the region
+  // 최소 축소 = 5개 기관이 다 보이는 전체 지도 배율 · min zoom = the overview that shows all 5
+  const PINS = L.latLngBounds(INST.map(i => i.ll));
+  const ovPad = () => {
+    const m = innerWidth < 720;
+    return { tl: [m ? 40 : 520, m ? 190 : 140], br: [60, m ? 120 : 150] };
+  };
   const setMinZoom = () => {
-    const z = map.getBoundsZoom(REGION, true);
-    map.setMinZoom(Math.ceil(z * 4) / 4);
+    const p = ovPad();
+    const zPins = map.getBoundsZoom(PINS, false, L.point(p.tl[0] + p.br[0], p.tl[1] + p.br[1]));
+    const zRegion = map.getBoundsZoom(REGION, true);
+    map.setMinZoom(Math.max(zRegion, Math.floor((zPins - 0.25) * 4) / 4));
   };
   setMinZoom();
 
@@ -119,8 +126,8 @@
 
   const bounds = L.latLngBounds(INST.map(i => i.ll));
   const overview = (animate = true) => {
-    const isMobile = innerWidth < 720;
-    const opts = { paddingTopLeft: [isMobile ? 40 : 520, isMobile ? 190 : 140], paddingBottomRight: [60, isMobile ? 120 : 150] };
+    const p = ovPad();
+    const opts = { paddingTopLeft: p.tl, paddingBottomRight: p.br };
     if (animate) map.flyToBounds(bounds, { ...opts, duration: 1.4, easeLinearity: 0.25 });
     else map.fitBounds(bounds, opts);
   };
