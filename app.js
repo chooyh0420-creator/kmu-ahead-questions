@@ -39,16 +39,17 @@
   const stripNo = (s) => String(s ?? '').replace(/^\s*\d+\s*[.)]\s*/, '').trim();
 
   /* ── 지도 · Map ───────────────────────────────── */
-  // 지도 범위: 베이 지역을 벗어나지 않게 · keep the view inside the Bay Area
-  const REGION = L.latLngBounds([[36.4, -124.0], [38.9, -120.6]]);
+  // 지도 범위: SF·버클리·스탠퍼드·구글 일대로 고정 · locked to the visit area only
+  const CORE = L.latLngBounds([[37.315, -122.56], [37.965, -121.86]]);
+  const CENTER = CORE.getCenter();
   const MAX_Z = 18;
   const map = L.map('map', {
     zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomDelta: 0.5,
-    wheelPxPerZoomLevel: 110, worldCopyJump: false,
-    maxBounds: REGION, maxBoundsViscosity: 0.85, maxZoom: MAX_Z,
-    fadeAnimation: true, inertia: true, inertiaDeceleration: 2600
-  }).setView([37.62, -122.25], 10);
-  const tileOpts = { updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4 };
+    wheelPxPerZoomLevel: 110, worldCopyJump: false, maxZoom: MAX_Z,
+    maxBoundsViscosity: 1.0, bounceAtZoomLimits: false,
+    fadeAnimation: true, inertia: true, inertiaDeceleration: 3200
+  }).setView(CENTER, 10);
+  const tileOpts = { updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 2 };
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     ...tileOpts, maxZoom: MAX_Z, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
   }).addTo(map);
@@ -57,19 +58,23 @@
   }).addTo(map);
   map.zoomControl.setPosition('topright');
 
-  // 최소 축소 = 5개 기관이 다 보이는 전체 지도 배율 · min zoom = the overview that shows all 5
-  const PINS = L.latLngBounds(INST.map(i => i.ll));
-  const ovPad = () => {
-    const m = innerWidth < 720;
-    return { tl: [m ? 40 : 520, m ? 190 : 140], br: [60, m ? 120 : 150] };
-  };
-  const setMinZoom = () => {
-    const p = ovPad();
-    const zPins = map.getBoundsZoom(PINS, false, L.point(p.tl[0] + p.br[0], p.tl[1] + p.br[1]));
-    const zRegion = map.getBoundsZoom(REGION, true);
-    map.setMinZoom(Math.max(zRegion, Math.floor((zPins - 0.25) * 4) / 4));
-  };
-  setMinZoom();
+  // 가장 축소했을 때 = 이 지역이 화면에 꽉 차고, 옆으로 움직이지 않음
+  // fully zoomed out the area fills the screen and cannot be dragged at all
+  let HOME_Z = 10;
+  function lockRegion() {
+    map.setMaxBounds(null);
+    map.options.minZoom = 0;
+    const z = map.getBoundsZoom(CORE, false);
+    HOME_Z = Math.floor(z * 4) / 4;
+    map.setMinZoom(HOME_Z);
+    const size = map.getSize();
+    const c = map.project(CENTER, HOME_Z);
+    const sw = map.unproject(c.add([-size.x / 2, size.y / 2]), HOME_Z);
+    const ne = map.unproject(c.add([size.x / 2, -size.y / 2]), HOME_Z);
+    map.setMaxBounds(L.latLngBounds(sw, ne));
+  }
+  lockRegion();
+  map.setView(CENTER, HOME_Z, { animate: false });
 
   // 애플식 고무줄 바운스 · Apple-style rubber-band bounce at the zoom limits
   const mapEl = document.getElementById('map');
@@ -124,12 +129,9 @@
   map.on('movestart zoomstart', () => { clearTimeout(moveT); document.body.classList.add('moving'); });
   map.on('moveend zoomend', () => { clearTimeout(moveT); moveT = setTimeout(() => document.body.classList.remove('moving'), 120); });
 
-  const bounds = L.latLngBounds(INST.map(i => i.ll));
   const overview = (animate = true) => {
-    const p = ovPad();
-    const opts = { paddingTopLeft: p.tl, paddingBottomRight: p.br };
-    if (animate) map.flyToBounds(bounds, { ...opts, duration: 1.4, easeLinearity: 0.25 });
-    else map.fitBounds(bounds, opts);
+    if (animate) map.flyTo(CENTER, HOME_Z, { duration: 1.3, easeLinearity: 0.25 });
+    else map.setView(CENTER, HOME_Z, { animate: false });
   };
 
   INST.forEach((inst, idx) => {
@@ -360,9 +362,8 @@
   }
 
   // 시작 · Start
-  setTimeout(() => overview(true), 400);
   refresh();
   setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { setMinZoom(); if (!current) overview(false); }, 150); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { lockRegion(); if (!current) overview(false); }, 150); });
 })();
