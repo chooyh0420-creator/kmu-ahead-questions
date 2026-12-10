@@ -54,7 +54,7 @@
     ...tileOpts, maxZoom: MAX_Z, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
   }).addTo(map);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-    ...tileOpts, maxZoom: 12, opacity: 0.85
+    ...tileOpts, maxZoom: 13, opacity: 0.85
   }).addTo(map);
   map.zoomControl.setPosition('topright');
 
@@ -130,7 +130,7 @@
   map.on('moveend zoomend', () => { clearTimeout(moveT); moveT = setTimeout(() => document.body.classList.remove('moving'), 120); });
 
   const overview = (animate = true) => {
-    if (animate) map.flyTo(CENTER, HOME_Z, { duration: 1.3, easeLinearity: 0.25 });
+    if (animate) map.flyTo(CENTER, HOME_Z, { duration: 0.75, easeLinearity: 0.35 });
     else map.setView(CENTER, HOME_Z, { animate: false });
   };
 
@@ -255,7 +255,7 @@
       let done = false;
       const go = () => { if (done) return; done = true; map.off('moveend', go); current === key && renderList(); };
       map.once('moveend', go);
-      setTimeout(go, 2300);
+      setTimeout(go, 1100);
     }
     renderHead(inst);
   }
@@ -272,13 +272,13 @@
   }
 
   function flyTo(inst) {
-    const zoom = innerWidth < 720 ? 14 : 15;
+    const zoom = Math.min(HOME_Z + 2, 13);
     const H = map.getSize().y;
     const panelH = $('#panel').offsetHeight || H * 0.7;
     const targetY = Math.max(90, (H - panelH) * 0.62);     // 핀이 패널 위쪽에 보이도록
     const p = map.project(inst.ll, zoom);
     const center = map.unproject(p.add([0, H / 2 - targetY]), zoom);
-    map.flyTo(center, zoom, { duration: 1.6, easeLinearity: 0.2 });
+    map.flyTo(center, zoom, { duration: 0.85, easeLinearity: 0.35 });
   }
 
   function listFor(key) {
@@ -342,7 +342,7 @@
       if (keepScroll) box.scrollTop = scroll;
     } else {
       box.scrollTop = 0;
-      cards.forEach((el, i) => setTimeout(() => el.classList.add('in'), 90 * i));
+      cards.forEach((el, i) => setTimeout(() => el.classList.add('in'), 45 * i));
     }
   }
 
