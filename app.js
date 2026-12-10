@@ -8,7 +8,7 @@
 
   const INST = [
     { key: 'stanford', name: 'Stanford University', ko: '스탠퍼드대학교', place: '스탠퍼드 · Stanford, CA',
-      ll: [37.4275, -122.1697], side: 'center', match: /stanford|스탠/i },
+      ll: [37.4275, -122.1697], side: 'left', match: /stanford|스탠/i },
     { key: 'berkeley', name: 'UC Berkeley', ko: 'UC 버클리', place: '버클리 · Berkeley, CA',
       ll: [37.8719, -122.2585], side: 'center', match: /berkeley|버클리/i },
     { key: 'minerva', name: 'Minerva University', ko: '미네르바대학교', place: '샌프란시스코 · San Francisco, CA',
@@ -16,7 +16,7 @@
     { key: 'openai', name: 'OpenAI', ko: '오픈AI', place: '샌프란시스코 미션베이 · Mission Bay, San Francisco',
       ll: [37.7695, -122.3890], side: 'right', match: /openai|오픈/i },
     { key: 'google', name: 'Google', ko: '구글', place: '마운틴뷰 · Mountain View, CA',
-      ll: [37.4220, -122.0841], side: 'center', match: /google|구글/i },
+      ll: [37.4220, -122.0841], side: 'right', match: /google|구글/i },
   ];
   const COMMON = /공통|common|all/i;
   const CAT = {
@@ -44,7 +44,7 @@
     maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
   }).addTo(map);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, opacity: 0.85
+    maxZoom: 12, opacity: 0.85
   }).addTo(map);
   map.zoomControl.setPosition('topright');
 
