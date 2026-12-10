@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KMU AHEAD 2027 · 사전 질문 지도 | Pre-Visit Question Map</title>
+<meta name="description" content="KMU AHEAD 2027 방문 기관별 사전 질문을 지도에서 한·영으로 봅니다. Pre-visit questions for each institution, in Korean and English.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="방문 기관 지도 / Map of visit institutions"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="brand">
+  <div class="brand-kicker">KMU AHEAD 2027 · San Francisco &amp; Silicon Valley</div>
+  <h1>사전 질문 지도 <span>Pre-Visit Question Map</span></h1>
+  <p class="brand-sub">기관을 누르면 그 기관에 드릴 질문이 올라와요<br><span>Tap an institution to see our questions for them</span></p>
+  <div class="live" id="live"><i></i><b id="liveText">불러오는 중 · Loading</b></div>
+</header>
+
+<div class="total" id="total" aria-live="polite"></div>
+
+<nav class="dock" id="dock" aria-label="기관 선택 / Institutions"></nav>
+
+<section class="panel" id="panel" aria-hidden="true" aria-labelledby="pTitle">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="p-head">
+    <div class="p-title">
+      <div class="p-kicker" id="pKicker"></div>
+      <h2 id="pTitle"></h2>
+      <div class="p-meta" id="pMeta"></div>
+    </div>
+    <div class="p-actions">
+      <button class="nav-btn" id="prevBtn" aria-label="이전 기관 / Previous">‹</button>
+      <button class="nav-btn" id="nextBtn" aria-label="다음 기관 / Next">›</button>
+      <button class="close-btn" id="closeBtn" aria-label="닫기 / Close">✕</button>
+    </div>
+  </div>
+  <div class="filters" id="filters" role="tablist"></div>
+  <div class="q-list" id="qList"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<footer class="credit">
+  질문은 구글 시트에서 자동으로 불러오고, 영어는 Google 번역으로 자동 표기돼요 · Questions sync from Google Sheets; English is machine-translated.
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

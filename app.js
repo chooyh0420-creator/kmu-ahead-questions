@@ -1,0 +1,289 @@
+(() => {
+  'use strict';
+
+  /* ── 설정 · Config ─────────────────────────────── */
+  const SHEET_ID = '1PwcnxWwf6DCnAaDzhMqLhebVmp-qepsUyfjW_r1KV1c';
+  const SHEET_GID = '629144996';          // 「웹연동(자동)」 탭
+  const REFRESH_MS = 45000;
+
+  const INST = [
+    { key: 'stanford', name: 'Stanford University', ko: '스탠퍼드대학교', place: '스탠퍼드 · Stanford, CA',
+      ll: [37.4275, -122.1697], side: 'center', match: /stanford|스탠/i },
+    { key: 'berkeley', name: 'UC Berkeley', ko: 'UC 버클리', place: '버클리 · Berkeley, CA',
+      ll: [37.8719, -122.2585], side: 'center', match: /berkeley|버클리/i },
+    { key: 'minerva', name: 'Minerva University', ko: '미네르바대학교', place: '샌프란시스코 · San Francisco, CA',
+      ll: [37.7826, -122.4075], side: 'left', match: /minerva|미네르바/i },
+    { key: 'openai', name: 'OpenAI', ko: '오픈AI', place: '샌프란시스코 미션베이 · Mission Bay, San Francisco',
+      ll: [37.7695, -122.3890], side: 'right', match: /openai|오픈/i },
+    { key: 'google', name: 'Google', ko: '구글', place: '마운틴뷰 · Mountain View, CA',
+      ll: [37.4220, -122.0841], side: 'center', match: /google|구글/i },
+  ];
+  const COMMON = /공통|common|all/i;
+  const CAT = {
+    '교육': { en: 'Education', cls: 'edu' },
+    '행정': { en: 'Administration', cls: 'adm' },
+    '예산': { en: 'Budget', cls: 'bud' },
+  };
+
+  /* ── 상태 · State ─────────────────────────────── */
+  let rows = [];            // 정리된 질문
+  let current = null;       // 열린 기관 key
+  let filter = 'all';
+  let seen = new Set();
+  let firstLoad = true;
+  const markers = {};
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const stripNo = (s) => String(s ?? '').replace(/^\s*\d+\s*[.)]\s*/, '').trim();
+
+  /* ── 지도 · Map ───────────────────────────────── */
+  const map = L.map('map', { zoomControl: true, attributionControl: true, zoomSnap: 0.25, worldCopyJump: false })
+    .setView([37.62, -122.25], 9);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
+  }).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, opacity: 0.85
+  }).addTo(map);
+  map.zoomControl.setPosition('topright');
+
+  const bounds = L.latLngBounds(INST.map(i => i.ll));
+  const overview = (animate = true) => {
+    const isMobile = innerWidth < 720;
+    const opts = { paddingTopLeft: [isMobile ? 40 : 520, isMobile ? 190 : 140], paddingBottomRight: [60, isMobile ? 120 : 150] };
+    if (animate) map.flyToBounds(bounds, { ...opts, duration: 1.6, easeLinearity: 0.2 });
+    else map.fitBounds(bounds, opts);
+  };
+
+  INST.forEach((inst, idx) => {
+    const html = `<div class="pin ${inst.side}" data-key="${inst.key}">
+        <div class="tag"><b>${esc(inst.name)}</b><small>${esc(inst.place.split(' · ')[0])}</small><span class="cnt zero">0</span></div>
+        <div class="dot"></div></div>`;
+    const m = L.marker(inst.ll, {
+      icon: L.divIcon({ className: 'pin-wrap', html, iconSize: [0, 0] }),
+      riseOnHover: true, keyboard: true, title: `${inst.name} · ${inst.ko}`
+    }).addTo(map);
+    m.on('click', () => open(inst.key));
+    markers[inst.key] = m;
+  });
+
+  /* ── 하단 독 · Dock ───────────────────────────── */
+  const dock = $('#dock');
+  const renderDock = () => {
+    const c = counts();
+    dock.innerHTML =
+      `<button class="chip ${current ? '' : 'on'}" data-k="">
+         <b>전체 지도</b><small>Overview</small></button>` +
+      INST.map(i => `<button class="chip ${current === i.key ? 'on' : ''}" data-k="${i.key}">
+         <b>${esc(i.name)} <em>${c[i.key]}</em></b><small>${esc(i.ko)}</small></button>`).join('');
+    INST.forEach(i => {
+      const el = markers[i.key].getElement();
+      if (!el) return;
+      const cnt = el.querySelector('.cnt');
+      cnt.textContent = c[i.key];
+      cnt.classList.toggle('zero', c[i.key] === 0);
+      el.querySelector('.pin').classList.toggle('active', current === i.key);
+    });
+    const tot = rows.length;
+    $('#total').innerHTML = `<div class="n">${tot}</div><div class="l">등록된 질문 · Questions</div>`;
+  };
+  dock.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    b.dataset.k ? open(b.dataset.k) : close();
+  });
+
+  /* ── 데이터 · Data (Google Sheets JSONP) ───────── */
+  function load() {
+    return new Promise((resolve, reject) => {
+      const cb = '__q' + Date.now();
+      const s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = (res) => { cleanup(); res && res.status === 'ok' ? resolve(res.table) : reject(new Error('sheet')); };
+      s.onerror = () => { cleanup(); reject(new Error('network')); };
+      s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+      document.head.appendChild(s);
+    });
+  }
+
+  function parse(table) {
+    const labels = table.cols.map(c => (c.label || '').trim());
+    const find = (...names) => labels.findIndex(l => names.some(n => l === n)) ;
+    const ix = {
+      no: find('번호'), who: find('작성자'), dept: find('부서'), inst: find('기관'), cat: find('분야'),
+      ko: find('질문'), pri: find('우선순위'), en: find('질문_EN'), deptEn: find('부서_EN'),
+    };
+    const val = (r, i) => (i < 0 || !r.c[i]) ? '' : (r.c[i].f ?? r.c[i].v ?? '');
+    return table.rows.map(r => {
+      const ko = String(val(r, ix.ko)).trim();
+      if (!ko) return null;
+      const instRaw = String(val(r, ix.inst)).trim();
+      const inst = INST.find(i => i.match.test(instRaw));
+      const en = String(val(r, ix.en)).trim();
+      return {
+        no: Number(String(val(r, ix.no)).replace(/[^\d.]/g, '')) || 0,
+        who: String(val(r, ix.who)).trim(), dept: String(val(r, ix.dept)).trim(), deptEn: String(val(r, ix.deptEn)).trim(),
+        inst: inst ? inst.key : (COMMON.test(instRaw) ? 'common' : 'none'), instRaw,
+        cat: String(val(r, ix.cat)).trim(), pri: String(val(r, ix.pri)).trim(),
+        ko: stripNo(ko), en: /^#|loading/i.test(en) ? '' : stripNo(en),
+        id: `${val(r, ix.no)}|${ko.slice(0, 40)}`,
+      };
+    }).filter(Boolean);
+  }
+
+  const counts = () => {
+    const c = Object.fromEntries(INST.map(i => [i.key, 0]));
+    rows.forEach(r => { if (c[r.inst] !== undefined) c[r.inst]++; });
+    c.common = rows.filter(r => r.inst === 'common').length;
+    return c;
+  };
+
+  async function refresh() {
+    const live = $('#live');
+    try {
+      const table = await load();
+      const next = parse(table);
+      const fresh = next.filter(r => !seen.has(r.id));
+      rows = next;
+      if (!firstLoad && fresh.length) toast(`새 질문 ${fresh.length}개가 올라왔어요 ✨ · ${fresh.length} new question${fresh.length > 1 ? 's' : ''}`);
+      renderDock();
+      if (current) renderList(firstLoad ? null : new Set(fresh.map(f => f.id)), !firstLoad);
+      fresh.forEach(f => seen.add(f.id));
+      const now = new Date();
+      const hm = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      live.classList.remove('err');
+      $('#liveText').textContent = `실시간 연동 · Live sync  ${hm}`;
+      firstLoad = false;
+    } catch (e) {
+      live.classList.add('err');
+      $('#liveText').textContent = '시트 연결을 다시 시도하는 중 · Reconnecting…';
+    }
+  }
+
+  /* ── 패널 · Panel ─────────────────────────────── */
+  const body = document.body;
+  function open(key) {
+    const inst = INST.find(i => i.key === key); if (!inst) return;
+    const same = current === key;
+    current = key; filter = 'all';
+    body.classList.add('open');
+    $('#panel').setAttribute('aria-hidden', 'false');
+    renderDock();
+    if (!same) {
+      flyTo(inst);
+      // 지도가 당겨진 뒤 질문이 올라오도록 · questions rise after the fly-in
+      $('#qList').innerHTML = '';
+      setTimeout(() => current === key && renderList(), 650);
+    }
+    renderHead(inst);
+  }
+  function close() {
+    current = null;
+    body.classList.remove('open');
+    $('#panel').setAttribute('aria-hidden', 'true');
+    renderDock();
+    overview(true);
+  }
+  function step(d) {
+    const i = INST.findIndex(x => x.key === current);
+    open(INST[(i + d + INST.length) % INST.length].key);
+  }
+
+  function flyTo(inst) {
+    const zoom = innerWidth < 720 ? 14 : 15;
+    const H = map.getSize().y;
+    const panelH = $('#panel').offsetHeight || H * 0.7;
+    const targetY = Math.max(90, (H - panelH) * 0.62);     // 핀이 패널 위쪽에 보이도록
+    const p = map.project(inst.ll, zoom);
+    const center = map.unproject(p.add([0, H / 2 - targetY]), zoom);
+    map.flyTo(center, zoom, { duration: 1.9, easeLinearity: 0.15 });
+  }
+
+  function listFor(key) {
+    return rows.filter(r => r.inst === key || r.inst === 'common')
+      .sort((a, b) => (pr(a.pri) - pr(b.pri)) || ((a.inst === 'common') - (b.inst === 'common')) || (a.no - b.no));
+  }
+  const pr = (p) => { const m = String(p).match(/\d/); return m ? +m[0] : 9; };
+
+  function renderHead(inst) {
+    const list = listFor(inst.key);
+    const common = list.filter(r => r.inst === 'common').length;
+    $('#pKicker').textContent = inst.place;
+    $('#pTitle').innerHTML = `${esc(inst.name)}<span>${esc(inst.ko)}</span>`;
+    $('#pMeta').textContent = `질문 ${list.length}개${common ? ` (공통 ${common}개 포함)` : ''} · ${list.length} question${list.length === 1 ? '' : 's'}${common ? ` incl. ${common} common` : ''}`;
+    const cats = [...new Set(list.map(r => r.cat).filter(Boolean))];
+    const order = ['교육', '행정', '예산'];
+    cats.sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+    $('#filters').innerHTML = [['all', '전체', 'All']].concat(cats.map(c => [c, c, CAT[c]?.en || '']))
+      .map(([k, ko, en]) => {
+        const n = k === 'all' ? list.length : list.filter(r => r.cat === k).length;
+        return `<button role="tab" class="${filter === k ? 'on' : ''}" data-f="${esc(k)}">${esc(ko)} ${en ? `<small>${esc(en)}</small>` : ''} · ${n}</button>`;
+      }).join('');
+  }
+  $('#filters').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter = b.dataset.f; renderHead(INST.find(i => i.key === current)); renderList();
+  });
+
+  function renderList(freshIds = null, keepScroll = false) {
+    const inst = INST.find(i => i.key === current); if (!inst) return;
+    renderHead(inst);
+    const box = $('#qList');
+    const scroll = box.scrollTop;
+    const list = listFor(current).filter(r => filter === 'all' || r.cat === filter);
+    if (!list.length) {
+      box.innerHTML = `<div class="empty"><div class="big">📝</div>
+        <p>아직 ${esc(inst.ko)}에 드릴 질문이 없어요</p>
+        <small>No questions for ${esc(inst.name)} yet — they will appear here as soon as they are added to the sheet.</small></div>`;
+      return;
+    }
+    box.innerHTML = list.map((r, i) => {
+      const c = CAT[r.cat];
+      const tags = [
+        r.cat ? `<span class="t ${c ? c.cls : 'etc'}">${esc(r.cat)}${c ? ' · ' + c.en : ''}</span>` : '',
+        r.pri ? `<span class="t pri">${esc(r.pri)} · Priority ${pr(r.pri) < 9 ? pr(r.pri) : ''}</span>` : '',
+        r.inst === 'common' ? `<span class="t com">전 기관 공통 · All institutions</span>` : '',
+      ].join('');
+      const by = [r.who, r.dept].filter(Boolean).join(' · ');
+      return `<article class="q ${pr(r.pri) === 1 ? 'p1' : ''}" data-id="${esc(r.id)}">
+        <div class="no">${i + 1}</div>
+        <div>
+          <div class="q-tags">${tags}</div>
+          <p class="ko" lang="ko">${esc(r.ko)}</p>
+          <p class="en ${r.en ? '' : 'wait'}" lang="en">${r.en ? esc(r.en) : 'Translating… (영어 번역을 준비하고 있어요)'}</p>
+          ${by ? `<div class="by">작성 <b>${esc(by)}</b>${r.deptEn ? ` · ${esc(r.deptEn)}` : ''}</div>` : ''}
+        </div></article>`;
+    }).join('');
+    const cards = [...box.children];
+    if (freshIds) {
+      cards.forEach(el => { el.classList.add('in'); if (!freshIds.has(el.dataset.id)) el.style.animationDuration = '0s'; });
+      if (keepScroll) box.scrollTop = scroll;
+    } else {
+      box.scrollTop = 0;
+      cards.forEach((el, i) => setTimeout(() => el.classList.add('in'), 90 * i));
+    }
+  }
+
+  $('#closeBtn').onclick = close;
+  $('#prevBtn').onclick = () => step(-1);
+  $('#nextBtn').onclick = () => step(1);
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && current) close();
+    if (e.key === 'ArrowRight') current ? step(1) : open(INST[0].key);
+    if (e.key === 'ArrowLeft') current ? step(-1) : open(INST[INST.length - 1].key);
+  });
+
+  let tt;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 4200);
+  }
+
+  // 시작 · Start
+  setTimeout(() => overview(true), 400);
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  addEventListener('resize', () => { if (!current) overview(false); });
+})();
