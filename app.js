@@ -197,12 +197,14 @@
       const ko = String(val(r, ix.ko)).trim();
       if (!ko) return null;
       const instRaw = String(val(r, ix.inst)).trim();
-      const inst = INST.find(i => i.match.test(instRaw));
+      // 여러 기관을 고른 경우(쉼표로 구분) 모두 반영 · multi-select: "Stanford, Google"
+      const insts = INST.filter(i => i.match.test(instRaw)).map(i => i.key);
+      const isCommon = COMMON.test(instRaw);
       const en = String(val(r, ix.en)).trim();
       return {
         no: Number(String(val(r, ix.no)).replace(/[^\d.]/g, '')) || 0,
         who: String(val(r, ix.who)).trim(), dept: String(val(r, ix.dept)).trim(), deptEn: String(val(r, ix.deptEn)).trim(),
-        inst: inst ? inst.key : (COMMON.test(instRaw) ? 'common' : 'none'), instRaw,
+        insts, inst: isCommon ? 'common' : (insts[0] || 'none'), instRaw,
         cat: String(val(r, ix.cat)).trim(), pri: String(val(r, ix.pri)).trim(),
         ko: stripNo(ko), en: /^#|loading/i.test(en) ? '' : stripNo(en),
         id: `${val(r, ix.no)}|${ko.slice(0, 40)}`,
@@ -212,7 +214,7 @@
 
   const counts = () => {
     const c = Object.fromEntries(INST.map(i => [i.key, 0]));
-    rows.forEach(r => { if (c[r.inst] !== undefined) c[r.inst]++; });
+    rows.forEach(r => { if (r.inst !== 'common') r.insts.forEach(k => { if (c[k] !== undefined) c[k]++; }); });
     c.common = rows.filter(r => r.inst === 'common').length;
     return c;
   };
@@ -282,7 +284,7 @@
   }
 
   function listFor(key) {
-    return rows.filter(r => r.inst === key || r.inst === 'common')
+    return rows.filter(r => r.inst === 'common' || r.insts.includes(key))
       .sort((a, b) => (pr(a.pri) - pr(b.pri)) || ((a.inst === 'common') - (b.inst === 'common')) || (a.no - b.no));
   }
   const pr = (p) => { const m = String(p).match(/\d/); return m ? +m[0] : 9; };
@@ -325,6 +327,7 @@
         r.cat ? `<span class="t ${c ? c.cls : 'etc'}">${esc(r.cat)}${c ? ' · ' + c.en : ''}</span>` : '',
         r.pri ? `<span class="t pri">${esc(r.pri)} · Priority ${pr(r.pri) < 9 ? pr(r.pri) : ''}</span>` : '',
         r.inst === 'common' ? `<span class="t com">전 기관 공통 · All institutions</span>` : '',
+        r.inst !== 'common' && r.insts.length > 1 ? `<span class="t com">${r.insts.length}개 기관 공통 · ${r.insts.length} institutions</span>` : '',
       ].join('');
       const by = [r.who, r.dept].filter(Boolean).join(' · ');
       return `<article class="q ${pr(r.pri) === 1 ? 'p1' : ''}" data-id="${esc(r.id)}">
