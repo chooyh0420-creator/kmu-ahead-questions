@@ -242,10 +242,12 @@
     map.flyToBounds(ALL, { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.6 });
   }
   const atAll = () => {
-    const p = pad();
+    const p = pad(), sz = map.getSize();
     const z = map.getBoundsZoom(ALL, false, L.point(p.tl[0] + p.br[0], p.tl[1] + p.br[1]));
-    return Math.abs(map.getZoom() - z) < 0.3;
+    const view = L.latLngBounds(map.containerPointToLatLng([p.tl[0], sz.y - p.br[1]]), map.containerPointToLatLng([sz.x - p.br[0], p.tl[1]]));
+    return Math.abs(map.getZoom() - z) < 0.3 && view.contains(ALL);
   };
+
 
   async function playDay(i) {
     const my = ++token;
