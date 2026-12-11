@@ -213,11 +213,24 @@
     });
   }
 
+  // 모바일: 카드 윗부분을 누르면 펼치기/접기 · tap the card top to expand on phones
+  card.addEventListener('click', e => {
+    if (innerWidth >= 720) return;
+    if (e.target.closest('.c-kicker, h3, .tot, .m-tog')) card.classList.toggle('open');
+  });
+
   /* ── 차량 애니메이션 · Car animation ───────────── */
   let token = 0;
   const pad = () => {
     const m = innerWidth < 720;
-    return { tl: [m ? 30 : 140, m ? 90 : 150], br: [m ? 30 : 470, m ? Math.round(innerHeight * 0.5) : 150] };
+    if (!m) return { tl: [140, 150], br: [470, 150] };
+    // 모바일: 위 제목 상자와 아래 카드 사이 빈 공간에 지도를 맞춤
+    const head = document.querySelector('.sch-head')?.getBoundingClientRect();
+    const days = daysEl.getBoundingClientRect();
+    const c = card.classList.contains('show') ? card.getBoundingClientRect() : null;
+    const top = (head ? head.bottom : 120) + 16;
+    const bottomEdge = Math.min(days.top, c ? c.top : days.top);
+    return { tl: [26, top], br: [26, Math.max(40, innerHeight - bottomEdge + 24)] };
   };
   // 전체 지도 한 화면 (줌 최소화) · one whole-area view, no per-day zoom
   const ALL = L.latLngBounds(Object.values(P).map(x => x.ll));

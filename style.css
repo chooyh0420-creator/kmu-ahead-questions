@@ -430,3 +430,40 @@ body.mode-meetings .leaflet-control-container{display:none}
   .pin.active[data-key="minerva"] .tag::after{border-bottom-color:#111a2b}
   .pin[data-key="minerva"]:hover .tag{transform:translateY(-3px)}
 }
+
+/* 모바일 일정 화면: 지도가 보이도록 위·아래 상자를 작게 · phone layout for the schedule view */
+@media (max-width:720px){
+  .sch-head{top:60px;left:10px;right:10px;padding:9px 12px;border-radius:14px;display:flex!important;align-items:center;gap:10px;flex-wrap:wrap}
+  body:not(.mode-schedule) .sch-head{display:none!important}
+  .sch-head .brand-kicker,.sch-head h1 span,.sch-sub,.sch-note{display:none}
+  .sch-head h1{font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .play{margin:0;padding:7px 11px;font-size:12px;border-radius:10px;flex:0 0 auto}
+  .play small{display:none}
+  .sch-card{left:8px;right:8px;width:auto;bottom:84px;top:auto;max-height:132px;padding:12px 14px;border-radius:16px;overflow:hidden;transition:max-height .35s var(--ease)}
+  .sch-card.open{max-height:52vh;overflow-y:auto}
+  .sch-card::after{content:"▴ 눌러서 자세히 · Tap for details";position:absolute;right:12px;top:10px;font-size:10px;color:#8a93a5}
+  .sch-card.open::after{content:"▾ 접기"}
+  .sch-card .c-kicker{font-size:10.5px;padding-right:120px}
+  .sch-card h3{font-size:16px;margin-top:3px}
+  .sch-card h3 span{display:none}
+  .sch-card .c-sub,.sch-card .c-note,.sch-card .c-hint{font-size:11.5px}
+  .sch-card:not(.open) .facts,.sch-card:not(.open) .c-note,.sch-card:not(.open) .c-hint,.sch-card:not(.open) .c-sub{display:none}
+  .tot{margin-top:8px;gap:6px}
+  .tot>div{padding:7px 10px;border-radius:11px}
+  .tot b{font-size:15px}
+  .tot small{font-size:9.5px}
+  .sch-days{left:8px;right:8px;bottom:8px;padding:6px;border-radius:16px}
+  .day{min-width:84px;padding:6px 9px}
+  .day b{font-size:13.5px}
+  .day small{font-size:10px;max-width:110px}
+  .day span{font-size:10px;margin-top:2px}
+  .hotel .h-ic{left:-21px;top:-21px;width:42px;height:42px;font-size:20px;border-width:3px}
+  .hotel .h-tag{left:26px;top:-22px;padding:5px 9px;border-radius:10px}
+  .hotel .h-tag em{font-size:9px}
+  .hotel .h-tag b{font-size:12px}
+  .stop span{padding:3px 7px}
+  .stop b{font-size:11px}.stop small{font-size:9px}
+  .carmk span{width:30px;height:30px;left:-15px;top:-15px;font-size:15px}
+  .carmk em{font-size:11px;left:18px;top:-12px;padding:3px 7px}
+  .leglbl{font-size:10px;padding:2px 7px}
+}
