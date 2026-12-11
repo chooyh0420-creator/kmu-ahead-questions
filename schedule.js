@@ -176,8 +176,7 @@
       <p class="c-note">실리콘밸리와 샌프란시스코 사이, 방문 기관으로 이동하기 편한 곳이에요.<br><span>Between Silicon Valley and San Francisco, close to all visit sites.</span></p>
       <p class="c-hint">아래 날짜를 누르면 그날 이동 경로가 재생돼요 · Tap a date to play that day's drive</p>`;
     card.classList.add('show');
-    const p = pad();
-    map.flyToBounds(L.latLngBounds(Object.values(P).map(x => x.ll)), { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.7 });
+    fitAll(true);
   }
 
   function renderDay(i) {
@@ -220,6 +219,21 @@
     const m = innerWidth < 720;
     return { tl: [m ? 30 : 140, m ? 90 : 150], br: [m ? 30 : 470, m ? Math.round(innerHeight * 0.5) : 150] };
   };
+  // 전체 지도 한 화면 (줌 최소화) · one whole-area view, no per-day zoom
+  const ALL = L.latLngBounds(Object.values(P).map(x => x.ll));
+  let lastFit = 0;
+  function fitAll(force) {
+    if (!force && Date.now() - lastFit < 400) return;
+    lastFit = Date.now();
+    const p = pad();
+    map.flyToBounds(ALL, { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.6 });
+  }
+  const atAll = () => {
+    const p = pad();
+    const z = map.getBoundsZoom(ALL, false, L.point(p.tl[0] + p.br[0], p.tl[1] + p.br[1]));
+    return Math.abs(map.getZoom() - z) < 0.3;
+  };
+
   async function playDay(i) {
     const my = ++token;
     const d = DAYS[i];
@@ -230,18 +244,10 @@
     const legs = legsOf(d);
     dimStops(new Set(d.route.filter(k => k !== 'hotel')));
     if (DAYS[i + 1]) prefetch(DAYS[i + 1]);
-    if (!legs.length) {
-      const atHotel = d.items.some(it => it.at === 'hotel');
-      if (atHotel) map.flyTo(P.hotel.ll, Q.homeZoom() + 1, { duration: 0.6 });
-      else { const p = pad(); map.flyToBounds(L.latLngBounds(Object.values(P).map(x => x.ll)), { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.6 }); }
-      await sleep(1400);
-      return my === token;
-    }
-    const b = L.latLngBounds(d.route.map(k => P[k].ll));
-    const p = pad();
-    map.flyToBounds(b, { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.6, maxZoom: 13 });
+    if (!atAll()) fitAll(true);
+    if (!legs.length) { await sleep(1400); return my === token; }
     const geoms = await Promise.all(legs.map(l => geom(l.a, l.b)));
-    await sleep(650);
+    await sleep(250);
     for (let k = 0; k < legs.length; k++) {
       if (my !== token) return false;
       await driveLeg(legs[k], geoms[k], k, my);
@@ -264,7 +270,7 @@
       const cum = [0];
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], (pts[i][1] - pts[i - 1][1]) * 0.79));
       const total = cum[cum.length - 1] || 1;
-      const T = Math.max(900, Math.min(2200, l.min * 34));
+      const T = Math.max(1000, Math.min(2400, l.min * 38));
       const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       let start = null, idx = 1;
       function frame(ts) {
