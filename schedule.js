@@ -342,7 +342,7 @@
     layer.addTo(map); routeLayer.addTo(map);
     // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
     map.setMaxBounds(null);
-    map.setMinZoom(Q.homeZoom() - 0.75);
+    map.setMinZoom(Q.homeZoom() - (innerWidth < 720 ? 1.75 : 0.75));
     map.setMaxBounds(L.latLngBounds([[37.12, -122.78], [38.02, -121.55]]));
     showHotel();
     DAYS.slice(0, 3).forEach(prefetch);
