@@ -350,7 +350,7 @@
   $('#prevBtn').onclick = () => step(-1);
   $('#nextBtn').onclick = () => step(1);
   addEventListener('keydown', e => {
-    if (document.body.classList.contains('mode-schedule')) return;
+    if (document.body.classList.contains('mode-schedule') || document.body.classList.contains('mode-meetings')) return;
     if (e.key === 'Escape' && current) close();
     if (e.key === 'ArrowRight') current ? step(1) : open(INST[0].key);
     if (e.key === 'ArrowLeft') current ? step(-1) : open(INST[INST.length - 1].key);

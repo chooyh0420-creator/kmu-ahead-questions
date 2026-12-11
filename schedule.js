@@ -318,45 +318,38 @@
     stopAll();
   });
 
-  /* ── 모드 전환 · Mode switching ───────────────── */
+  /* ── 모드 전환 · Mode switching (modes.js가 부름) ── */
   const body = document.body;
-  function setMode(mode) {
-    const toSch = mode === 'schedule';
-    if (toSch === body.classList.contains('mode-schedule')) return;
-    document.querySelectorAll('.rail-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
-    if (toSch) {
-      if (Q.isOpen()) Q.close();
-      body.classList.add('mode-schedule');
-      Q.satLayers.forEach(l => map.removeLayer(l));
-      road.addTo(map);
-      Object.values(Q.markers).forEach(m => map.removeLayer(m));
-      layer.addTo(map); routeLayer.addTo(map);
-      // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
-      map.setMaxBounds(null);
-      map.setMinZoom(Q.homeZoom() - 0.75);
-      map.setMaxBounds(L.latLngBounds([[37.12, -122.78], [38.02, -121.55]]));
-      showHotel();
-      DAYS.slice(0, 3).forEach(prefetch);
-    } else {
-      token++; stopAll();
-      body.classList.remove('mode-schedule');
-      map.removeLayer(road); map.removeLayer(layer); map.removeLayer(routeLayer);
-      Q.satLayers.forEach(l => l.addTo(map));
-      Object.values(Q.markers).forEach(m => m.addTo(map));
-      card.classList.remove('show');
-      Q.lockRegion();
-      Q.overview(true);
-      // 핀 숫자 다시 그리기 · refresh pin counts
-      window.dispatchEvent(new Event('qmap:redraw'));
-    }
-    try { history.replaceState(null, '', toSch ? '#schedule' : location.pathname); } catch (e) {}
+  function enter() {
+    if (Q.isOpen()) Q.close();
+    body.classList.add('mode-schedule');
+    Q.satLayers.forEach(l => map.removeLayer(l));
+    road.addTo(map);
+    Object.values(Q.markers).forEach(m => map.removeLayer(m));
+    layer.addTo(map); routeLayer.addTo(map);
+    // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
+    map.setMaxBounds(null);
+    map.setMinZoom(Q.homeZoom() - 0.75);
+    map.setMaxBounds(L.latLngBounds([[37.12, -122.78], [38.02, -121.55]]));
+    showHotel();
+    DAYS.slice(0, 3).forEach(prefetch);
   }
-  document.querySelectorAll('.rail-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  function exit() {
+    token++; stopAll();
+    body.classList.remove('mode-schedule');
+    map.removeLayer(road); map.removeLayer(layer); map.removeLayer(routeLayer);
+    Q.satLayers.forEach(l => l.addTo(map));
+    Object.values(Q.markers).forEach(m => m.addTo(map));
+    card.classList.remove('show');
+    Q.lockRegion();
+    Q.overview(true);
+    window.dispatchEvent(new Event('qmap:redraw'));
+  }
+  window.QSCHED = { enter, exit };
   addEventListener('keydown', e => {
     if (!body.classList.contains('mode-schedule')) return;
     const on = [...daysEl.querySelectorAll('.day')].findIndex(b => b.classList.contains('on'));
     if (e.key === 'ArrowRight') { stopAll(); playDay(Math.min(DAYS.length - 1, on + 1)); }
     if (e.key === 'ArrowLeft') { stopAll(); playDay(Math.max(0, on - 1)); }
   });
-  if (location.hash === '#schedule') setTimeout(() => setMode('schedule'), 300);
 })();

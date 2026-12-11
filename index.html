@@ -18,6 +18,7 @@
   <div class="rail-logo">KMU<b>AHEAD</b><small>2027</small></div>
   <button class="rail-btn on" data-mode="questions"><span class="ic">💬</span><b>사전 질문</b><small>Questions</small></button>
   <button class="rail-btn" data-mode="schedule"><span class="ic">🗓️</span><b>일정</b><small>Schedule</small></button>
+  <button class="rail-btn" data-mode="meetings"><span class="ic">📝</span><b>회의내용</b><small>Meetings</small></button>
 </nav>
 
 <header class="brand">
@@ -62,6 +63,27 @@
 <aside class="sch-card" id="schCard" aria-live="polite"></aside>
 <nav class="sch-days" id="schDays" aria-label="날짜 / Days"></nav>
 
+<!-- 회의내용 화면 · Meeting notes view -->
+<section class="meet" id="meet" aria-label="회의내용 / Meeting notes">
+  <aside class="m-side">
+    <div class="brand-kicker">KMU AHEAD 2027 · 회의내용</div>
+    <h1>회의내용 <span>Meeting notes</span></h1>
+    <div class="live"><i></i><b id="mSync">불러오는 중 · Loading</b></div>
+    <div class="m-list" id="mList"></div>
+    <details class="m-how">
+      <summary>✍️ 다음 회의 올리는 방법 <small>How to add</small></summary>
+      <ol>
+        <li>Alt 회의 노트에서 <b>요약</b> 탭의 <b>「복사」</b> 버튼을 눌러요.</li>
+        <li>사전질문지 구글 시트의 <b>「회의내용」</b> 탭을 열어요.</li>
+        <li>다음 빈 줄에 <b>번호 · 날짜(2026-12-16) · 시작(15:00) · 종료(16:30) · 제목</b>을 적어요.</li>
+        <li><b>요약 칸을 더블클릭</b>해서 글자 입력 상태로 만든 뒤 붙여넣어요. <small>(그냥 붙여넣으면 줄마다 칸이 나뉘어요)</small></li>
+        <li>영문 칸은 자동으로 번역되고, 1분 안에 이 화면에 올라와요.</li>
+      </ol>
+    </details>
+  </aside>
+  <article class="m-doc" id="mDoc"></article>
+</section>
+
 <footer class="credit">
   질문은 구글 시트에서 자동으로 불러오고, 영어는 Google 번역으로 자동 표기돼요 · Questions sync from Google Sheets; English is machine-translated.
 </footer>
@@ -69,5 +91,7 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="app.js"></script>
 <script src="schedule.js"></script>
+<script src="meetings.js"></script>
+<script src="modes.js"></script>
 </body>
 </html>
