@@ -467,3 +467,7 @@ body.mode-meetings .leaflet-control-container{display:none}
   .carmk em{font-size:11px;left:18px;top:-12px;padding:3px 7px}
   .leglbl{font-size:10px;padding:2px 7px}
 }
+@media (max-width:720px){
+  .hotel .h-tag{left:auto;right:26px}
+  .sch-card{max-height:112px}
+}
