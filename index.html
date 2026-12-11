@@ -70,19 +70,28 @@
     <h1>회의내용 <span>Meeting notes</span></h1>
     <div class="live"><i></i><b id="mSync">불러오는 중 · Loading</b></div>
     <div class="m-list" id="mList"></div>
-    <details class="m-how">
-      <summary>✍️ 다음 회의 올리는 방법 <small>How to add</small></summary>
-      <ol>
-        <li>Alt 회의 노트에서 <b>요약</b> 탭의 <b>「복사」</b> 버튼을 눌러요.</li>
-        <li>사전질문지 구글 시트의 <b>「회의내용」</b> 탭을 열어요.</li>
-        <li>다음 빈 줄에 <b>번호 · 날짜(2026-12-16) · 시작(15:00) · 종료(16:30) · 제목</b>을 적어요.</li>
-        <li><b>요약 칸을 더블클릭</b>해서 글자 입력 상태로 만든 뒤 붙여넣어요. <small>(그냥 붙여넣으면 줄마다 칸이 나뉘어요)</small></li>
-        <li>영문 칸은 자동으로 번역되고, 1분 안에 이 화면에 올라와요.</li>
-      </ol>
-    </details>
+    <button class="m-add" id="mAdd"><span>＋</span><b>추가</b><small>Add meeting</small></button>
   </aside>
   <article class="m-doc" id="mDoc"></article>
 </section>
+<div class="m-modal" id="mModal" aria-hidden="true">
+  <form class="m-form" id="mForm">
+    <div class="m-form-hd"><h3>회의 추가 <span>Add meeting notes</span></h3><button type="button" class="m-x" id="mClose" aria-label="닫기">✕</button></div>
+    <div class="m-row">
+      <label>날짜<small>Date</small><input type="date" id="fDate" required></label>
+      <label>시작<small>Start</small><input type="time" id="fStart"></label>
+      <label>종료<small>End</small><input type="time" id="fEnd"></label>
+    </div>
+    <label>제목<small>Title · 비워 두면 요약의 첫 제목으로</small><input type="text" id="fTitle" maxlength="200" placeholder="예: 2차 회의 · 사전 질문 검토"></label>
+    <label class="grow">요약<small>Alt 요약 탭 「복사」 → 여기에 붙여넣기 (Ctrl+V)</small>
+      <textarea id="fSum" required placeholder="여기에 붙여넣으세요 · Paste the Alt summary here"></textarea></label>
+    <div class="m-form-ft">
+      <button type="button" class="m-paste" id="mPaste">📋 클립보드에서 붙여넣기</button>
+      <span class="m-msg" id="mMsg"></span>
+      <button type="submit" class="m-save" id="mSave">저장 <small>Save</small></button>
+    </div>
+  </form>
+</div>
 
 <footer class="credit">
   질문은 구글 시트에서 자동으로 불러오고, 영어는 Google 번역으로 자동 표기돼요 · Questions sync from Google Sheets; English is machine-translated.

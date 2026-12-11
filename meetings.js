@@ -3,6 +3,7 @@
   /* ── 설정 · Config ─────────────────────────────── */
   const SHEET_ID = '1PwcnxWwf6DCnAaDzhMqLhebVmp-qepsUyfjW_r1KV1c';
   const MEET_GID = '1508476224';           // 「회의내용」 탭
+  const SAVE_URL = 'https://script.google.com/macros/s/AKfycbw1rWoRfCSISmSWSCn0eiF7guFd5La7dC_LnWzje73ynuQufL5lyTUyYqcN6SBGT4SQ/exec';         // 시트 저장 프로그램(Apps Script) 주소
   const REFRESH_MS = 60000;
 
   const $ = (s) => document.querySelector(s);
@@ -164,6 +165,60 @@
       $('#mSync').parentElement.classList.add('err');
     }
   }
+
+
+  /* ── 회의 추가 · Add meeting ─────────────────── */
+  const modal = $('#mModal'), form = $('#mForm'), msg = $('#mMsg'), saveBtn = $('#mSave');
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function openAdd() {
+    const t = new Date();
+    $('#fDate').value = `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
+    $('#fStart').value = ''; $('#fEnd').value = ''; $('#fTitle').value = ''; $('#fSum').value = '';
+    msg.textContent = ''; msg.classList.remove('err'); saveBtn.disabled = false;
+    modal.classList.add('show'); modal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('#fSum').focus(), 50);
+  }
+  const closeAdd = () => { modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true'); };
+  $('#mAdd').addEventListener('click', openAdd);
+  $('#mClose').addEventListener('click', closeAdd);
+  modal.addEventListener('click', e => { if (e.target === modal) closeAdd(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('show')) closeAdd(); });
+  const fillTitle = () => {
+    if ($('#fTitle').value.trim()) return;
+    const m = $('#fSum').value.match(/^\s*#+\s*(.+)$/m); if (m) $('#fTitle').placeholder = m[1].trim();
+  };
+  $('#fSum').addEventListener('input', fillTitle);
+  $('#mPaste').addEventListener('click', async () => {
+    try { $('#fSum').value = await navigator.clipboard.readText(); fillTitle(); msg.textContent = '붙여넣었어요 · Pasted'; msg.classList.remove('err'); }
+    catch (e) { msg.textContent = '요약 칸을 누르고 Ctrl+V로 붙여넣어 주세요 · Use Ctrl+V'; msg.classList.add('err'); $('#fSum').focus(); }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const summary = $('#fSum').value.trim();
+    if (!summary) { msg.textContent = '요약을 붙여넣어 주세요 · Paste the summary'; msg.classList.add('err'); return; }
+    const data = { date: $('#fDate').value, start: $('#fStart').value, end: $('#fEnd').value,
+      title: $('#fTitle').value.trim() || $('#fTitle').placeholder.replace(/^예:.*$/, ''), summary };
+    saveBtn.disabled = true; msg.classList.remove('err'); msg.textContent = '저장 중… · Saving';
+    try {
+      const before = rows.length;
+      let readable = true;
+      try {
+        const r = await fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error || 'save');
+      } catch (err) {
+        // 응답을 못 읽은 경우(브라우저 보안 정책) 다시 보내지 않고 시트에서 확인만 · never resend; just check the sheet
+        if (/Failed to fetch|NetworkError|JSON|Unexpected/i.test(String(err.message || err))) readable = false; else throw err;
+      }
+      msg.textContent = '저장했어요! 번역이 붙는 동안 잠시만요 ✨ · Saved';
+      for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 2500)); await refresh(); if (rows.length > before) break; }
+      if (rows.length <= before && !readable) throw new Error('시트에서 새 회의를 찾지 못했어요');
+      sel = rows.length ? rows[rows.length - 1].id : sel; renderList(); renderDoc();
+      closeAdd();
+    } catch (err) {
+      msg.textContent = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요 · Could not save (' + (err.message || err) + ')';
+      msg.classList.add('err'); saveBtn.disabled = false;
+    }
+  });
 
   function enter() {
     document.body.classList.add('mode-meetings');
