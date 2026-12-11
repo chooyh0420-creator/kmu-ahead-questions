@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
              linear-gradient(180deg,rgba(5,9,18,.55),transparent 22%,transparent 70%,rgba(5,9,18,.6))}
 
 /* brand */
-.brand{position:fixed;top:22px;left:24px;z-index:600;max-width:min(460px,calc(100vw - 48px));
+.brand{position:fixed;top:22px;left:116px;z-index:600;max-width:min(460px,calc(100vw - 48px));
   padding:18px 22px;border-radius:20px;background:var(--glass);border:1px solid var(--line);
   backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
   box-shadow:0 18px 50px rgba(0,0,0,.35);transition:opacity .5s var(--ease),transform .5s var(--ease)}
@@ -137,7 +137,7 @@ body.open .q.in{animation:rise .4s var(--ease) forwards}
   background:#fff;color:#111a2b;font-weight:700;font-size:14px;box-shadow:0 12px 34px rgba(0,0,0,.4);transition:transform .6s var(--ease)}
 .toast.show{transform:translate(-50%,0)}
 
-.credit{position:fixed;left:24px;bottom:8px;z-index:500;font-size:11px;color:rgba(255,255,255,.55);max-width:60vw;text-shadow:0 1px 3px #000}
+.credit{position:fixed;left:116px;bottom:8px;z-index:500;font-size:11px;color:rgba(255,255,255,.55);max-width:60vw;text-shadow:0 1px 3px #000}
 body.open .credit{opacity:0}
 .leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:rgba(255,255,255,.7)!important;font-size:10px}
 .leaflet-control-attribution a{color:#cfe6ff!important}
@@ -172,3 +172,137 @@ body.moving .pin .dot::after,body.moving .live i::after{animation-play-state:pau
 .q{will-change:transform,opacity}
 
 #map{transform-origin:50% 50%}
+
+/* ── 왼쪽 메뉴 · Left rail ───────────────────── */
+.rail{position:fixed;top:0;left:0;bottom:0;width:92px;z-index:800;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:18px 8px;background:rgba(8,12,22,.92);border-right:1px solid var(--line)}
+.rail-logo{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--dim);text-align:center;line-height:1.25;margin-bottom:14px}
+.rail-logo b{display:block;font-size:15px;color:#fff;letter-spacing:.06em}
+.rail-logo small{display:block;color:var(--gold);font-size:11px;letter-spacing:.1em}
+.rail-btn{width:76px;padding:12px 4px;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--dim);transition:background .2s,color .2s}
+.rail-btn .ic{font-size:22px;line-height:1}
+.rail-btn b{font-size:13px;font-weight:700}
+.rail-btn small{font-size:10.5px;opacity:.75}
+.rail-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+.rail-btn.on{background:#fff;color:#111a2b}
+.dock,.panel{margin-left:46px}
+.leaflet-left{left:92px}
+
+/* ── 일정 화면 · Schedule mode ────────────────── */
+.sch-head,.sch-card,.sch-days{display:none}
+body.mode-schedule .brand,body.mode-schedule .total,body.mode-schedule .dock,body.mode-schedule .panel,body.mode-schedule .credit{display:none}
+body.mode-schedule .vignette{opacity:0}
+body.mode-schedule #map{background:#eef1f5}
+body.mode-schedule .sch-head,body.mode-schedule .sch-days{display:block}
+body.mode-schedule .sch-card.show{display:block}
+.vignette{transition:opacity .4s}
+
+.sch-head{position:fixed;top:20px;left:116px;z-index:600;max-width:440px;padding:18px 22px;border-radius:20px;color:#111a2b;
+  background:rgba(255,255,255,.94);border:1px solid rgba(17,26,43,.08);box-shadow:0 14px 40px rgba(17,26,43,.16)}
+.sch-head .brand-kicker{color:#c8102e}
+.sch-head h1{font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+.sch-head h1 span{display:block;font-size:14px;font-weight:500;color:#5b6577;margin-top:2px;letter-spacing:0}
+.sch-sub{font-size:14px;margin-top:8px;line-height:1.5;color:#26324a}
+.sch-sub span{font-size:12.5px;color:#7a8496}
+.play{margin-top:12px;padding:10px 16px;border-radius:12px;background:#111a2b;color:#fff;font-weight:700;font-size:14px;transition:transform .2s,background .2s}
+.play small{font-weight:500;opacity:.7;margin-left:4px}
+.play:hover{transform:translateY(-1px)}
+.play.on{background:#c8102e}
+.sch-note{font-size:11.5px;color:#8a93a5;margin-top:10px}
+
+.sch-card{position:fixed;top:20px;right:20px;bottom:128px;width:410px;z-index:650;overflow-y:auto;padding:22px 22px 18px;border-radius:22px;
+  background:rgba(255,255,255,.97);color:#111a2b;border:1px solid rgba(17,26,43,.08);box-shadow:0 18px 50px rgba(17,26,43,.2);
+  animation:cardIn .35s var(--ease)}
+@keyframes cardIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.c-kicker{font-size:12px;font-weight:800;letter-spacing:.06em;color:#c8102e;text-transform:uppercase}
+.sch-card h3{font-size:23px;font-weight:800;letter-spacing:-.02em;margin-top:6px;line-height:1.25}
+.sch-card h3 span{display:block;font-size:14px;font-weight:500;color:#6b7486;margin-top:3px;letter-spacing:0}
+.c-sub{font-size:13px;color:#5b6577;margin-top:8px}
+.facts{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.facts li{padding:12px 10px;border-radius:14px;background:#f2f4f8;text-align:center}
+.facts b{display:block;font-size:17px;font-weight:800}
+.facts small{font-size:11px;color:#6b7486}
+.c-note{font-size:14px;line-height:1.6;margin-top:14px;color:#26324a}
+.c-note span{font-size:12.5px;color:#7a8496}
+.c-hint{margin-top:14px;padding:10px 12px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-size:12.5px;font-weight:600}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.tot>div{padding:12px 14px;border-radius:14px;background:#111a2b;color:#fff}
+.tot b{display:block;font-size:20px;font-weight:800}
+.tot small{font-size:11px;opacity:.7}
+.tot.none{display:block;padding:12px 14px;border-radius:14px;background:#f2f4f8;color:#5b6577;font-size:13.5px;font-weight:600}
+.tl{list-style:none;margin-top:16px;position:relative}
+.tl::before{content:"";position:absolute;left:21px;top:6px;bottom:6px;width:2px;background:#e3e7ee}
+.tl li{position:relative;display:grid;grid-template-columns:44px 1fr;gap:10px;padding:8px 0}
+.tl .when{width:44px;height:44px;border-radius:12px;background:#111a2b;color:#fff;font-size:12.5px;font-weight:800;display:grid;place-content:center;text-align:center;line-height:1.1;z-index:1}
+.tl .when small{display:block;font-size:9.5px;font-weight:500;opacity:.7}
+.tl .it em{font-style:normal;font-size:11px;font-weight:800;color:#c8102e}
+.tl .it b{display:block;font-size:15.5px;font-weight:700;margin-top:1px}
+.tl .it p{font-size:13px;color:#3a4660;margin-top:2px;line-height:1.45}
+.tl .it small{display:block;font-size:12px;color:#7a8496;margin-top:2px}
+.tl .leg .car{width:44px;height:30px;margin-top:2px;border-radius:99px;background:#fff;border:2px solid #e3e7ee;display:grid;place-items:center;font-size:15px;z-index:1;transition:all .25s}
+.tl .leg b{font-size:13px;font-weight:700;color:#3a4660}
+.tl .leg small{display:block;font-size:13px;font-weight:700;color:#111a2b;margin-top:1px}
+.tl .leg small span{font-weight:400;color:#8a93a5;font-size:11.5px}
+.tl .leg{opacity:.55;transition:opacity .25s}
+.tl .leg.active,.tl .leg.done{opacity:1}
+.tl .leg.active .car{background:#c8102e;border-color:#c8102e;transform:scale(1.08)}
+.tl .leg.done .car{background:#eaf7ee;border-color:#9be7a8}
+.c-foot{font-size:11.5px;color:#8a93a5;margin-top:12px;line-height:1.5}
+
+.sch-days{position:fixed;left:116px;right:20px;bottom:18px;z-index:650;display:flex!important;gap:8px;overflow-x:auto;padding:8px;border-radius:20px;
+  background:rgba(255,255,255,.95);box-shadow:0 14px 40px rgba(17,26,43,.18);scrollbar-width:thin}
+body:not(.mode-schedule) .sch-days{display:none!important}
+.day{flex:0 0 auto;min-width:118px;padding:9px 12px;border-radius:14px;text-align:left;color:#111a2b;transition:background .2s,transform .2s}
+.day:hover{background:#f2f4f8}
+.day b{display:block;font-size:16px;font-weight:800}
+.day b em{font-style:normal;font-size:12px;font-weight:600;color:#7a8496;margin-left:2px}
+.day small{display:block;font-size:11.5px;color:#5b6577;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.day span{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;color:#c8102e}
+.day span.nil{color:#a0a8b8;font-weight:500}
+.day.on{background:#111a2b;color:#fff;transform:translateY(-2px)}
+.day.on b em,.day.on small{color:rgba(255,255,255,.7)}
+.day.on span{color:var(--gold)}
+
+/* 지도 위 표시 · markers on the road map */
+.stop-wrap{background:none;border:0}
+.stop{position:relative;transition:opacity .3s}
+.stop i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#111a2b;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .3s,background .3s}
+.stop span{position:absolute;left:12px;top:-14px;white-space:nowrap;padding:4px 9px;border-radius:9px;background:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(17,26,43,.18);color:#111a2b}
+.stop b{display:block;font-size:12.5px;font-weight:800}
+.stop small{display:block;font-size:10.5px;color:#6b7486}
+.stop.dim{opacity:.28}
+.stop.act i{background:#c8102e;transform:scale(1.25)}
+.stop.arrived i{animation:pop .6s var(--ease)}
+@keyframes pop{0%{transform:scale(1.25)}40%{transform:scale(2)}100%{transform:scale(1.25)}}
+.hotel{position:relative}
+.hotel .h-ic{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:#c8102e;border:4px solid #fff;
+  box-shadow:0 8px 24px rgba(200,16,46,.45);display:grid;place-items:center;font-size:30px}
+.hotel .h-ic::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:3px solid rgba(200,16,46,.5);animation:ring 2.2s infinite}
+.hotel .h-tag{position:absolute;left:38px;top:-34px;white-space:nowrap;padding:9px 14px;border-radius:14px;background:#111a2b;color:#fff;box-shadow:0 10px 28px rgba(17,26,43,.35)}
+.hotel .h-tag em{display:block;font-style:normal;font-size:11px;font-weight:800;color:var(--gold)}
+.hotel .h-tag b{display:block;font-size:16px;font-weight:800}
+.hotel .h-tag small{display:block;font-size:11.5px;opacity:.75}
+.hotel.arrived .h-ic{animation:pop2 .7s var(--ease)}
+@keyframes pop2{40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.carmk{position:relative}
+.carmk span{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid var(--c);display:grid;place-items:center;font-size:20px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.carmk em{position:absolute;left:24px;top:-15px;white-space:nowrap;font-style:normal;font-size:13px;font-weight:800;padding:5px 10px;border-radius:10px;background:var(--c);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.leglbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px;background:#fff;color:var(--c);border:2px solid var(--c);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+
+@media (max-width:720px){
+  .rail{top:auto;bottom:auto;left:auto;right:10px;top:10px;width:auto;height:auto;flex-direction:row;padding:5px;border-radius:16px;border:1px solid var(--line)}
+  .rail-logo{display:none}
+  .rail-btn{width:auto;flex-direction:row;padding:8px 11px;gap:5px}
+  .rail-btn .ic{font-size:16px}.rail-btn small{display:none}
+  .brand{left:12px;top:64px}
+  .dock,.panel{margin-left:0}
+  .leaflet-left{left:0}
+  .sch-head{left:12px;right:12px;top:64px;max-width:none;padding:12px 14px}
+  .sch-head h1{font-size:18px}.sch-sub{font-size:12.5px}.sch-note{display:none}
+  .play{margin-top:8px;padding:8px 12px;font-size:13px}
+  .sch-card{top:auto;left:8px;right:8px;width:auto;bottom:92px;max-height:44vh;padding:16px}
+  .sch-days{left:8px;right:8px;bottom:8px}
+  .day{min-width:96px}
+  .hotel .h-tag small{display:none}
+}
+body.mode-schedule .leaflet-control-zoom{display:none}

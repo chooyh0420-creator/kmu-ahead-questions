@@ -14,6 +14,12 @@
 <div id="map" aria-label="방문 기관 지도 / Map of visit institutions"></div>
 <div class="vignette" aria-hidden="true"></div>
 
+<nav class="rail" id="rail" aria-label="메뉴 / Menu">
+  <div class="rail-logo">KMU<b>AHEAD</b><small>2027</small></div>
+  <button class="rail-btn on" data-mode="questions"><span class="ic">💬</span><b>사전 질문</b><small>Questions</small></button>
+  <button class="rail-btn" data-mode="schedule"><span class="ic">🗓️</span><b>일정</b><small>Schedule</small></button>
+</nav>
+
 <header class="brand">
   <div class="brand-kicker">KMU AHEAD 2027 · San Francisco &amp; Silicon Valley</div>
   <h1>사전 질문 지도 <span>Pre-Visit Question Map</span></h1>
@@ -45,11 +51,23 @@
 
 <div class="toast" id="toast" role="status"></div>
 
+<!-- 일정 화면 · Schedule view -->
+<header class="sch-head">
+  <div class="brand-kicker">KMU AHEAD 2027 · 일정 Schedule</div>
+  <h1>인천 ✈ 샌프란시스코 <span>Incheon ✈ San Francisco</span></h1>
+  <p class="sch-sub">2027. 1. 19.(화) ~ 1. 30.(토) · 10박 12일 (현지 9박)<br><span>Jan 19 – Jan 30, 2027 · 12 days, 9 nights on site</span></p>
+  <button class="play" id="schPlay">▶ 전체 일정 재생 <small>Play all</small></button>
+  <p class="sch-note">방문 일정은 현지 섭외 상황에 따라 달라질 수 있어요 · Visits may change</p>
+</header>
+<aside class="sch-card" id="schCard" aria-live="polite"></aside>
+<nav class="sch-days" id="schDays" aria-label="날짜 / Days"></nav>
+
 <footer class="credit">
   질문은 구글 시트에서 자동으로 불러오고, 영어는 Google 번역으로 자동 표기돼요 · Questions sync from Google Sheets; English is machine-translated.
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="schedule.js"></script>
 </body>
 </html>

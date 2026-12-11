@@ -50,10 +50,10 @@
     fadeAnimation: true, inertia: true, inertiaDeceleration: 3200
   }).setView(CENTER, 10);
   const tileOpts = { updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 2 };
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  const satImg = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     ...tileOpts, maxZoom: MAX_Z, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
   }).addTo(map);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+  const satLbl = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     ...tileOpts, maxZoom: 13, opacity: 0.85
   }).addTo(map);
   map.zoomControl.setPosition('topright');
@@ -350,6 +350,7 @@
   $('#prevBtn').onclick = () => step(-1);
   $('#nextBtn').onclick = () => step(1);
   addEventListener('keydown', e => {
+    if (document.body.classList.contains('mode-schedule')) return;
     if (e.key === 'Escape' && current) close();
     if (e.key === 'ArrowRight') current ? step(1) : open(INST[0].key);
     if (e.key === 'ArrowLeft') current ? step(-1) : open(INST[INST.length - 1].key);
@@ -361,9 +362,17 @@
     clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 4200);
   }
 
+  // 일정 화면에서 쓰도록 공개 · shared with schedule.js
+  window.QMAP = {
+    map, satLayers: [satImg, satLbl], markers, close, overview, CENTER,
+    homeZoom: () => HOME_Z, isOpen: () => !!current
+  };
+
+  addEventListener('qmap:redraw', () => renderDock());
+
   // 시작 · Start
   refresh();
   setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { lockRegion(); if (!current) overview(false); }, 150); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { lockRegion(); if (!current && !document.body.classList.contains('mode-schedule')) overview(false); }, 150); });
 })();
