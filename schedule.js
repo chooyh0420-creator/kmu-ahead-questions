@@ -86,9 +86,9 @@
   });
 
   /* ── 지도 레이어 · Layers ─────────────────────── */
-  const road = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 18, updateWhenZooming: false, keepBuffer: 2,
-    attribution: '© OpenStreetMap contributors © CARTO'
+  const road = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 18, updateWhenZooming: false, keepBuffer: 2,
+    attribution: 'Map © Esri, HERE, Garmin, OpenStreetMap contributors'
   });
   const layer = L.layerGroup();      // 장소 마커
   const routeLayer = L.layerGroup(); // 경로·차량

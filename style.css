@@ -306,3 +306,7 @@ body:not(.mode-schedule) .sch-days{display:none!important}
   .hotel .h-tag small{display:none}
 }
 body.mode-schedule .leaflet-control-zoom{display:none}
+.stop span{opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s;pointer-events:none}
+.stop.act span,.stop:hover span{opacity:1;transform:none}
+.stop.dim span{display:none}
+.stop-wrap:hover{z-index:5000!important}
