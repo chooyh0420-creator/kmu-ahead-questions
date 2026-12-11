@@ -155,7 +155,10 @@ body.open .credit{opacity:0}
   .p-head{padding:12px 18px 4px}
   .p-title h2{font-size:25px}.p-title h2 span{display:block;margin:2px 0 0;font-size:14px}
   .nav-btn,.close-btn{width:36px;height:36px}
-  .filters{padding:8px 18px 10px}
+  .filters{padding:6px 18px 8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .filters button{flex:0 0 auto;padding:6px 12px;font-size:13px;white-space:nowrap}
+  .filters button small{display:none}
   .q-list{padding:4px 14px 30px}
   .q{grid-template-columns:1fr;gap:10px;padding:16px}
   .q .no{width:36px;height:36px;font-size:15px;border-radius:11px}
