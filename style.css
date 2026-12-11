@@ -98,6 +98,7 @@ body.open .panel{transform:translate(-50%,0)}
 .p-title h2{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:4px}
 .p-title h2 span{font-size:18px;font-weight:500;color:var(--dim);margin-left:10px;letter-spacing:0}
 .p-meta{font-size:13px;color:var(--dim);margin-top:6px}
+.p-meta .m-ko{display:none}
 .p-actions{display:flex;gap:6px;flex:0 0 auto;margin-top:4px}
 .nav-btn,.close-btn{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);
   font-size:22px;line-height:1;display:grid;place-items:center;transition:background .2s}
@@ -153,7 +154,10 @@ body.open .credit{opacity:0}
   .panel{height:76vh;border-radius:20px 20px 0 0}
   body.open .dock{bottom:calc(76vh + 8px)}
   .p-head{padding:12px 18px 4px}
-  .p-title h2{font-size:25px}.p-title h2 span{display:block;margin:2px 0 0;font-size:14px}
+  .p-title h2{font-size:23px;line-height:1.15}.p-title h2 span{display:none}
+  .p-kicker{font-size:11px}
+  .p-meta{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-meta .m-ko{display:inline}.p-meta .m-en{display:none}
   .nav-btn,.close-btn{width:36px;height:36px}
   .filters{padding:6px 18px 8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .filters::-webkit-scrollbar{display:none}

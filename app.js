@@ -294,7 +294,7 @@
     const common = list.filter(r => r.inst === 'common').length;
     $('#pKicker').textContent = inst.place;
     $('#pTitle').innerHTML = `${esc(inst.name)}<span>${esc(inst.ko)}</span>`;
-    $('#pMeta').textContent = `질문 ${list.length}개${common ? ` (공통 ${common}개 포함)` : ''} · ${list.length} question${list.length === 1 ? '' : 's'}${common ? ` incl. ${common} common` : ''}`;
+    $('#pMeta').innerHTML = `<span class="m-ko">${esc(inst.ko)} · </span>질문 ${list.length}개${common ? ` (공통 ${common}개 포함)` : ''}<span class="m-en"> · ${list.length} question${list.length === 1 ? '' : 's'}${common ? ` incl. ${common} common` : ''}</span>`;
     const cats = [...new Set(list.map(r => r.cat).filter(Boolean))];
     const order = ['교육', '행정', '재정', '예산'];
     cats.sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
