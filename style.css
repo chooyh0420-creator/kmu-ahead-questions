@@ -424,3 +424,8 @@ body.mode-meetings .leaflet-control-container{display:none}
   .pin .cnt{min-width:20px;height:20px;font-size:11px;top:-8px;right:-8px}
   .pin .dot{width:18px;height:18px;left:-9px;top:-9px}
 }
+@media (max-width:720px){
+  .pin[data-key="minerva"] .tag{left:-24px;right:auto;bottom:62px;transform:none}
+  .pin[data-key="minerva"] .tag::after{left:18px;right:auto;margin-left:0}
+  .pin[data-key="minerva"]:hover .tag{transform:translateY(-3px)}
+}
