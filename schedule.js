@@ -287,7 +287,7 @@
           routeLayer.removeLayer(car);
           // 구간 가운데에 소요시간 남기기 · leave a time label mid-route
           const mid = pts[Math.max(0, cum.findIndex(c => c >= total / 2))];
-          L.marker(mid, { interactive: false, icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0],
+          if (l.min >= 10) L.marker(mid, { interactive: false, icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0],
             html: `<div class="leglbl" style="--c:${color}">🚗 ${fmtKo(l.min)} · ${Math.round(l.km)}km</div>` }) }).addTo(routeLayer);
           line.setStyle({ opacity: 0.8 });
           row?.classList.remove('active'); row?.classList.add('done');
