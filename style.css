@@ -408,3 +408,19 @@ body.mode-meetings .leaflet-control-container{display:none}
 .m-save small{font-weight:500;opacity:.7}
 .m-save:disabled{opacity:.5}
 @media (max-width:720px){.m-row{grid-template-columns:1fr 1fr}.m-row label:first-child{grid-column:1/-1}.m-form textarea{min-height:200px}}
+
+/* 모바일: 제목 상자가 핀을 가리지 않게 · keep the title box from blocking pins on phones */
+.brand,.total{pointer-events:none}
+@media (max-width:720px){
+  .brand{top:62px;left:10px;right:auto;max-width:calc(100vw - 20px);padding:8px 12px;border-radius:14px}
+  .brand-kicker,.brand-sub{display:none}
+  .brand h1{font-size:16px;margin:0;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .brand h1 span{display:inline;font-size:11px;margin:0}
+  .live{margin-top:5px;padding:2px 8px;font-size:10px;gap:6px}
+  .live i{width:6px;height:6px}
+  .pin .tag{padding:6px 9px;border-radius:10px;bottom:17px}
+  .pin .tag b{font-size:12px}
+  .pin .tag small{font-size:10px}
+  .pin .cnt{min-width:20px;height:20px;font-size:11px;top:-8px;right:-8px}
+  .pin .dot{width:18px;height:18px;left:-9px;top:-9px}
+}
