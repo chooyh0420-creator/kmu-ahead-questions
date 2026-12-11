@@ -176,7 +176,8 @@
       <p class="c-note">실리콘밸리와 샌프란시스코 사이, 방문 기관으로 이동하기 편한 곳이에요.<br><span>Between Silicon Valley and San Francisco, close to all visit sites.</span></p>
       <p class="c-hint">아래 날짜를 누르면 그날 이동 경로가 재생돼요 · Tap a date to play that day's drive</p>`;
     card.classList.add('show');
-    map.flyTo(P.hotel.ll, Math.max(Q.homeZoom() + 1.5, 11), { duration: 0.7 });
+    const p = pad();
+    map.flyToBounds(L.latLngBounds(Object.values(P).map(x => x.ll)), { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.7 });
   }
 
   function renderDay(i) {
@@ -232,7 +233,7 @@
     if (!legs.length) {
       const atHotel = d.items.some(it => it.at === 'hotel');
       if (atHotel) map.flyTo(P.hotel.ll, Q.homeZoom() + 1, { duration: 0.6 });
-      else Q.overview(true);
+      else { const p = pad(); map.flyToBounds(L.latLngBounds(Object.values(P).map(x => x.ll)), { paddingTopLeft: p.tl, paddingBottomRight: p.br, duration: 0.6 }); }
       await sleep(1400);
       return my === token;
     }
@@ -324,8 +325,11 @@
       road.addTo(map);
       Object.values(Q.markers).forEach(m => map.removeLayer(m));
       layer.addTo(map); routeLayer.addTo(map);
+      // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
+      map.setMaxBounds(null);
+      map.setMinZoom(Q.homeZoom() - 0.75);
+      map.setMaxBounds(L.latLngBounds([[37.12, -122.78], [38.02, -121.55]]));
       showHotel();
-      map.flyTo(Q.CENTER, Q.homeZoom(), { duration: 0.6 });
       DAYS.slice(0, 3).forEach(prefetch);
     } else {
       token++; stopAll();
@@ -334,6 +338,7 @@
       Q.satLayers.forEach(l => l.addTo(map));
       Object.values(Q.markers).forEach(m => m.addTo(map));
       card.classList.remove('show');
+      Q.lockRegion();
       Q.overview(true);
       // 핀 숫자 다시 그리기 · refresh pin counts
       window.dispatchEvent(new Event('qmap:redraw'));

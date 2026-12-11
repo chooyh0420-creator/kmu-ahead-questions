@@ -364,7 +364,7 @@
 
   // 일정 화면에서 쓰도록 공개 · shared with schedule.js
   window.QMAP = {
-    map, satLayers: [satImg, satLbl], markers, close, overview, CENTER,
+    map, satLayers: [satImg, satLbl], markers, close, overview, CENTER, lockRegion,
     homeZoom: () => HOME_Z, isOpen: () => !!current
   };
 
