@@ -425,7 +425,8 @@ body.mode-meetings .leaflet-control-container{display:none}
   .pin .dot{width:18px;height:18px;left:-9px;top:-9px}
 }
 @media (max-width:720px){
-  .pin[data-key="minerva"] .tag{left:-24px;right:auto;bottom:62px;transform:none}
-  .pin[data-key="minerva"] .tag::after{left:18px;right:auto;margin-left:0}
+  .pin[data-key="minerva"] .tag{left:-30px;right:auto;bottom:auto;top:16px;transform:none}
+  .pin[data-key="minerva"] .tag::after{left:24px;right:auto;margin-left:0;bottom:auto;top:-6px;border-top:0;border-bottom:6px solid rgba(255,255,255,.96)}
+  .pin.active[data-key="minerva"] .tag::after{border-bottom-color:#111a2b}
   .pin[data-key="minerva"]:hover .tag{transform:translateY(-3px)}
 }
