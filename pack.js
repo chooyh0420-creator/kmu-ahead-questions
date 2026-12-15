@@ -177,14 +177,14 @@
           <div class="ctag"><span class="hole"></span><div><small>KMU AHEAD 2027 ✈ SFO</small><b id="kTagName"></b></div></div>
           <div class="shell">
             <span class="latch l"></span><span class="latch r"></span>
-            <span class="stk s1">✈️</span><span class="stk s2">🌉</span><span class="stk s3">🇺🇸</span><span class="stk s4">🇰🇷</span>
+            <span class="stk s1">✈️</span><span class="stk s2">🌉</span><span class="stk s3">📸</span><span class="stk s4">☕</span>
             <div class="lid">
               <div class="ring" id="kRing"><b>0%</b></div>
               <div class="lid-tx"><h2>2027. 1. 19. ~ 1. 30.</h2><p id="kSum"></p><p class="lid-msg" id="kMsg"></p></div>
             </div>
             <div class="lining">
               <section class="sec"><h3>🧳 공통 짐 <small>모두가 챙겨요</small></h3>
-                <div id="kCats">${COMMON.map((c, i) => catHtml(c, i === 0)).join('')}</div>
+                <div id="kCats">${COMMON.map((c, i) => catHtml(c, i === 0 || window.innerWidth > 900)).join('')}</div>
                 <button type="button" class="lnk reset" data-reset>공통 체크 모두 해제</button>
               </section>
               <section class="sec mine"><h3>🎒 개인 짐칸 <small>내가 직접 적어요</small></h3><div id="kMine"></div><div id="kOthers"></div></section>
