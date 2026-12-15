@@ -1,0 +1,104 @@
+/* 공용 도우미 · shared helpers (이름 기억, 시트 읽기, 저장 보내기) */
+(() => {
+  'use strict';
+  const SHEET_ID = '1PwcnxWwf6DCnAaDzhMqLhebVmp-qepsUyfjW_r1KV1c';
+  const SAVE_URL = 'https://script.google.com/macros/s/AKfycbw1rWoRfCSISmSWSCn0eiF7guFd5La7dC_LnWzje73ynuQufL5lyTUyYqcN6SBGT4SQ/exec';
+  const TAB = { like: '좋아요', cmt: '댓글', pack: '짐체크' };
+  const NAMES = ['추윤호', '주성현', '김진명', '정철종', '권재환', '안정훈', '황대관'];
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  const cleanName = (s) => String(s || '').replace(/[|\n\r\t]/g, ' ').trim().slice(0, 12);
+
+  let name = cleanName(store.get('qa_name'));
+  const listeners = [];
+  const getName = () => name;
+  const setName = (n) => { name = cleanName(n); store.set('qa_name', name); listeners.forEach(f => f(name)); };
+  const onName = (f) => listeners.push(f);
+
+  /* ── 시트 읽기 · read a tab (JSONP). 탭이 아직 없으면 빈 목록 ── */
+  function read(sheet) {
+    return new Promise((resolve) => {
+      const cb = '__q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const s = document.createElement('script');
+      const done = (rows) => { clearTimeout(t); delete window[cb]; s.remove(); resolve(rows); };
+      const t = setTimeout(() => done(null), 15000);
+      window[cb] = (r) => {
+        if (!r || r.status !== 'ok') return done([]);
+        done((r.table.rows || []).map(x => (x.c || []).map(c => (c && c.v != null) ? String(c.v) : '')));
+      };
+      s.onerror = () => done(null);
+      s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheet)}&headers=1&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ── 저장 보내기 · fire-and-forget POST (응답은 못 읽으니 시트에서 다시 확인) ── */
+  async function post(data) {
+    try {
+      await fetch(SAVE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: String(e) }; }
+  }
+
+  /* ── 작은 알림 · toast ── */
+  let toastEl, toastT;
+  function toast(msg) {
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'qa-toast'; document.body.appendChild(toastEl); }
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  }
+
+  /* ── 이름 정하기 창 · "누구신가요?" ── */
+  let modal, pending = null;
+  function buildModal() {
+    modal = document.createElement('div');
+    modal.className = 'idm'; modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML = `
+      <div class="idm-card" role="dialog" aria-modal="true" aria-labelledby="idmT">
+        <h3 id="idmT">누구신가요? <small>Who are you?</small></h3>
+        <p>좋아요 · 댓글 · 짐 체크에 쓰는 이름이에요.<br>한 번만 정하면 이 기기에 기억돼요.</p>
+        <div class="idm-chips">${NAMES.map(n => `<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <form class="idm-form"><input type="text" maxlength="12" placeholder="목록에 없다면 직접 입력" autocomplete="off"><button type="submit">확인</button></form>
+        <button type="button" class="idm-x">닫기</button>
+      </div>`;
+    document.body.appendChild(modal);
+    const input = modal.querySelector('input');
+    const finish = (v) => {
+      modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true');
+      const r = pending; pending = null; if (r) r(v);
+    };
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('.idm-x')) return finish(null);
+      const b = e.target.closest('.idm-chips button'); if (b) { setName(b.dataset.n); finish(getName()); }
+    });
+    modal.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault(); const v = cleanName(input.value); if (!v) return input.focus();
+      setName(v); finish(getName());
+    });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('show')) finish(null); });
+  }
+  function askName() {
+    if (!modal) buildModal();
+    modal.querySelectorAll('.idm-chips button').forEach(b => b.classList.toggle('on', b.dataset.n === name));
+    modal.querySelector('input').value = NAMES.includes(name) ? '' : name;
+    modal.classList.add('show'); modal.setAttribute('aria-hidden', 'false');
+    return new Promise(r => { pending = r; });
+  }
+  const ensureName = async () => getName() || await askName();
+
+  const ago = (iso) => {
+    const t = Date.parse(iso); if (!t) return '';
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return '방금 전';
+    if (s < 3600) return Math.floor(s / 60) + '분 전';
+    if (s < 86400) return Math.floor(s / 3600) + '시간 전';
+    if (s < 86400 * 7) return Math.floor(s / 86400) + '일 전';
+    const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate();
+  };
+
+  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, toast, askName, ensureName, ago, cleanName };
+})();
