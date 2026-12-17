@@ -14,7 +14,7 @@
     { id: 'chm', area: 'valley', ico: '💻', ko: '컴퓨터 역사 박물관', en: 'Computer History Museum', loc: '마운틴뷰', locEn: 'Mountain View',
       img: '2/25/Computer_History_Museum_(9364461418).jpg', ll: [37.41437, -122.07682], drive: [24, 29.0],
       site: ['https://computerhistory.org/', '공식 사이트'],
-      tags: [['ok', '1/23(토)·1/27(수) 모두 열어요'], ['info', '수~일 10:00–17:00'], ['warn', '월·화 휴관'], ['info', '입장료 유료']],
+      tags: [['ok', '1/23(토)·1/24(일) 모두 열어요'], ['info', '수~일 10:00–17:00'], ['warn', '월·화 휴관'], ['info', '입장료 유료']],
       ko_cap: '컴퓨터 2000년의 역사를 한자리에서 볼 수 있는 곳이에요. 대표 전시 ‘Revolution’은 19개 전시관에 1,100여 점을 담고 있어요. 우리 연수 주제와도 잘 어울리는 실리콘밸리 필수 코스예요.',
       en_cap: 'See 2,000 years of computing in one place. The flagship exhibit, Revolution, spans 19 galleries and about 1,100 objects. A natural fit for our research theme.' },
     { id: 'alcatraz', area: 'sf', ico: '⛴️', ko: '알카트라즈 섬', en: 'Alcatraz Island', loc: '샌프란시스코 · Pier 33 출발', locEn: 'San Francisco · ferry from Pier 33',
@@ -31,7 +31,7 @@
       en_cap: 'Walk among giant, ancient redwoods. A parking or shuttle reservation is required every day of the year, none are sold on site, and there is no cell signal, so save your reservation beforehand.' },
     { id: 'twin', area: 'sf', ico: '🌄', ko: '트윈 픽스 전망대', en: 'Twin Peaks', loc: '샌프란시스코 중심부', locEn: 'Central San Francisco',
       img: '9/9c/Twin_Peaks_2022_Aerial.png', ll: [37.75159, -122.44772], drive: [59, 72.7],
-      tags: [['ok', '무료'], ['info', '시내·베이가 한눈에'], ['info', '안개 낀 날은 전망이 가려요']],
+      tags: [['warn', '1/28(목) 공식 일정에 포함'], ['ok', '무료'], ['info', '시내·베이가 한눈에'], ['info', '안개 낀 날은 전망이 가려요']],
       ko_cap: '샌프란시스코 한가운데 솟은 두 언덕이에요. 올라가면 시내 건물과 베이 지역이 한눈에 보이는 전망 명소예요. 입장료는 없고, 안개가 끼면 전망이 가릴 수 있으니 날씨를 보고 가세요.',
       en_cap: 'Two hills at the heart of the city with sweeping views of downtown and the bay. Free to visit, but fog can hide the view, so check the weather.' },
     { id: 'painted', area: 'sf', ico: '🏠', ko: '알라모 스퀘어 · 페인티드 레이디스', en: 'Painted Ladies, Alamo Square', loc: '샌프란시스코 · 알라모 스퀘어', locEn: 'San Francisco · Alamo Square',
@@ -47,7 +47,7 @@
     { id: 'cas', area: 'sf', ico: '🔬', ko: '캘리포니아 과학 아카데미', en: 'California Academy of Sciences', loc: '샌프란시스코 · 골든게이트 파크', locEn: 'San Francisco · Golden Gate Park',
       img: '9/9a/California-06239_-_California_Academy_of_Sciences_(20449900470).jpg', ll: [37.7701, -122.4664], drive: [58, 65.7],
       site: ['https://www.calacademy.org/', '공식 사이트'],
-      tags: [['info', '입장료 유료'], ['info', '실내 코스 · 비 오는 날에도 좋아요'], ['info', '운영시간은 공식 사이트 확인']],
+      tags: [['warn', '1/28 골든게이트 공원 일정과 같은 곳'], ['info', '입장료 유료'], ['info', '실내 코스 · 비 오는 날에도 좋아요'], ['info', '운영시간은 공식 사이트 확인']],
       ko_cap: '골든게이트 파크 안에 있는 복합 과학관이에요. 수족관, 플라네타리움, 열대우림 돔, 자연사 박물관이 한 건물에 모여 있어요. 입장료와 운영시간은 방문 전에 공식 사이트에서 확인해 주세요.',
       en_cap: 'A science museum in Golden Gate Park with an aquarium, planetarium, rainforest dome and natural history museum under one roof. Check hours and tickets on the official site before you go.' },
     { id: 'ferry', area: 'sf', ico: '🕰️', ko: '페리 빌딩 마켓플레이스', en: 'Ferry Building Marketplace', loc: '샌프란시스코 · 엠바카데로', locEn: 'San Francisco · Embarcadero',
@@ -216,7 +216,7 @@
           <div class="brand-kicker">KMU AHEAD 2027 · 현지 방문 리스트</div>
           <h1>가보고 싶은 곳 <span>Places we might visit</span></h1>
           <p class="feed-sub">현지 자유 일정에 갈 만한 곳을 모았어요. 마음에 드는 곳에 <b>♥</b>를 누르고 댓글을 남겨 주세요. 나중에 <b>♥ 많은 순</b>으로 정해서 가요!<br>
-            <span>자유 일정 후보일은 회의에서 논의된 1/23(토) · 1/27(수)이에요. 차량 지원 여부는 아직 확인이 필요해요.</span></p>
+            <span>자유 일정은 1/23(토) · 1/24(일) 이틀이에요. 여행사 일정표상 이 이틀은 전용차량 없는 자체활동이에요.</span></p>
           <div class="feed-meta">
             <div class="live"><i></i><b id="pLive">불러오는 중 · Loading</b></div>
             <button class="me-chip" id="pMe" type="button"></button>

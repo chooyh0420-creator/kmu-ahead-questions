@@ -18,64 +18,78 @@
     intel:    { ll: [37.38783, -121.96337], ko: '인텔 박물관', en: 'Intel Museum' },
     ggb:      { ll: [37.80746, -122.47503], ko: '금문교', en: 'Golden Gate Bridge' },
     sausalito:{ ll: [37.85903, -122.48547], ko: '소살리토', en: 'Sausalito' },
-    pier39:   { ll: [37.80985, -122.41035], ko: '피어 39', en: 'Pier 39' },
+    pier39:   { ll: [37.80985, -122.41035], ko: '피어 39 · 피셔맨스 워프', en: "Pier 39 · Fisherman's Wharf" },
     lombard:  { ll: [37.80211, -122.41880], ko: '롬바드 스트리트', en: 'Lombard Street' },
     openai:   { ll: [37.77005, -122.38879], ko: '오픈AI', en: 'OpenAI' },
     sfsu:     { ll: [37.72452, -122.48000], ko: '샌프란시스코 주립대', en: 'SF State University' },
-    google:   { ll: [37.42192, -122.08033], ko: '구글', en: 'Google' },
+    google:   { ll: [37.42192, -122.08033], ko: '구글 (본사·방문자센터)', en: 'Google · Visitor Experience' },
     sjsu:     { ll: [37.33519, -121.88123], ko: '산호세 주립대', en: 'San José State University' },
     pnp:      { ll: [37.38354, -122.01319], ko: '플러그앤플레이', en: 'Plug and Play' },
+    nasa:     { ll: [37.81846, -122.18069], ko: 'NASA 에임스 방문자센터', en: 'NASA Ames Visitor Center · Chabot' },
+    henry:    { ll: [37.04060, -122.06270], ko: '헨리 코웰 레드우즈 주립공원', en: 'Henry Cowell Redwoods SP' },
+    boardwalk:{ ll: [36.96456, -122.01538], ko: '산타크루즈 비치 보드워크', en: 'Santa Cruz Beach Boardwalk' },
+    ggpark:   { ll: [37.76937, -122.48218], ko: '골든게이트 공원', en: 'Golden Gate Park' },
+    twin:     { ll: [37.75241, -122.44759], ko: '트윈 픽스', en: 'Twin Peaks' },
   };
 
   // 차량 이동 시간(분)·거리(km) — 경로 계산 서비스(OSRM) 기준, 교통 체증 미반영
   // driving minutes / km from OSRM, free-flow (no traffic)
   const LEG = {
-    'sfo-hotel': [39, 50.6], 'hotel-stanford': [34, 28.7], 'stanford-hotel': [32, 28.3],
-    'hotel-minerva': [49, 59.3], 'minerva-apple': [58, 73.1], 'apple-hotel': [29, 31.2],
+    'sfo-ggb': [29, 28.4], 'ggb-pier39': [13, 7.2], 'pier39-hotel': [52, 59.8],
+    'hotel-stanford': [34, 28.7], 'stanford-google': [17, 12.2], 'google-hotel': [28, 31.4],
+    'hotel-minerva': [49, 59.3], 'minerva-nasa': [30, 27.3], 'nasa-apple': [64, 72.9], 'apple-hotel': [29, 31.2],
     'hotel-scet': [45, 50.1], 'scet-intel': [61, 69.8], 'intel-hotel': [21, 22.1],
-    'hotel-ggb': [61, 66.8], 'ggb-sausalito': [9, 7.5], 'sausalito-pier39': [22, 15.0],
-    'pier39-lombard': [5, 1.9], 'lombard-hotel': [53, 60.0],
     'hotel-openai': [51, 60.2], 'openai-sfsu': [16, 15.1], 'sfsu-hotel': [56, 68.7],
-    'hotel-google': [25, 29.7], 'google-sjsu': [22, 22.9], 'sjsu-hotel': [25, 25.7],
-    'hotel-pnp': [24, 26.4], 'pnp-hotel': [24, 26.2], 'hotel-sfo': [41, 52.2],
+    'hotel-google': [25, 29.7], 'google-pnp': [11, 9.4], 'pnp-sjsu': [17, 16.5], 'sjsu-hotel': [25, 25.7],
+    'hotel-henry': [64, 69.4], 'henry-boardwalk': [18, 11.8], 'boardwalk-hotel': [61, 73.7],
+    'hotel-lombard': [54, 61.2], 'lombard-twin': [20, 11.2], 'twin-ggpark': [11, 7.2],
+    'ggpark-pier39': [18, 10.9], 'pier39-sausalito': [20, 13.8], 'sausalito-sfo': [40, 37.1],
   };
 
-  /* ── 일정 · Days (사진 속 일정표 그대로) ─────────── */
+  /* ── 일정 · Days (여행사 상세일정표 12/15 기준) ─────────── */
   const DAYS = [
-    { d: '1/19', w: '화', we: 'Tue', stay: '1박', title: '출국 · 샌프란시스코 도착', en: 'Departure & arrival', route: ['sfo', 'hotel'], items: [
-      { t: '출국', te: 'Flight', tag: '출국', name: '아시아나 OZ212 (대한항공 변경 예정)', en: 'Asiana OZ212 · ICN 21:00 → SFO 14:30', desc: '인천 21:00 출발 → 샌프란시스코 14:30 도착', at: 'sfo' },
-      { t: '오후', te: 'PM', tag: '참가자 교류회', name: '연수 목표 공유 및 네트워킹', en: 'Sharing goals & networking', at: 'hotel' }] },
-    { d: '1/20', w: '수', we: 'Wed', stay: '2박', title: '스탠퍼드', en: 'Stanford', route: ['hotel', 'stanford', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: 'AI 교육혁신', name: 'Stanford HAI', en: 'Human-centered AI for education innovation', desc: '스탠퍼드 인간중심 인공지능연구소 · 인간중심 AI 기반 교육혁신', at: 'stanford' },
-      { t: '오후', te: 'PM', tag: '인프라 체험', name: 'Stanford University', en: 'Stanford campus tour', desc: '스탠퍼드대학 캠퍼스 탐방', at: 'stanford' }] },
-    { d: '1/21', w: '목', we: 'Thu', stay: '3박', title: '미네르바 · 애플 파크', en: 'Minerva · Apple Park', route: ['hotel', 'minerva', 'apple', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: 'Digital-first', name: 'Minerva University', en: 'Digital-based future university innovation', desc: '디지털 기반 미래대학 혁신', at: 'minerva' },
-      { t: '오후', te: 'PM', tag: '인프라 체험', name: 'Apple Park Visitor Center', en: 'Global innovation space', desc: '글로벌 혁신공간 체험', at: 'apple' }] },
+    { d: '1/19', w: '화', we: 'Tue', stay: '1박', title: '출국 · 금문교 · 피어39', en: 'Departure · Golden Gate · Pier 39', route: ['sfo', 'ggb', 'pier39', 'hotel'], items: [
+      { t: '18:00', te: 'ICN', tag: '집결', name: '인천공항 집결 · 출국 수속', en: 'Meet at Incheon Airport' },
+      { t: '21:00', te: 'KE027', tag: '출국', name: '대한항공 KE027 · 인천 21:00 → 샌프란시스코 14:30', en: 'Korean Air KE027 · ICN 21:00 → SFO 14:30', desc: '도착 후 입국 수속 · 가이드 미팅', at: 'sfo' },
+      { t: '15:30', te: '~17:00', tag: '이문화 체험', name: '금문교 · 피어39', en: 'Golden Gate Bridge & Pier 39', at: 'pier39' },
+      { t: '17:30', te: 'Dinner', tag: '석식', name: '참가자 네트워킹 석식', en: 'Networking dinner' },
+      { t: '19:00', te: 'Hotel', tag: '숙소', name: '호텔 체크인 · 휴식', en: 'Hotel check-in', at: 'hotel' }] },
+    { d: '1/20', w: '수', we: 'Wed', stay: '2박', title: '스탠퍼드 · 구글 방문자센터', en: 'Stanford · Google Visitor Experience', route: ['hotel', 'stanford', 'google', 'hotel'], items: [
+      { t: '10:00', te: '~11:30', tag: '벤치마킹', name: 'Stanford HAI', en: 'Stanford Institute for Human-Centered AI', desc: '인간중심 AI 기술의 발전 및 글로벌 연구·교육 혁신 방향', at: 'stanford' },
+      { t: '14:00', te: '~16:00', tag: '인프라 체험', name: '스탠퍼드대 캠퍼스 탐방', en: 'Stanford campus tour', desc: '실리콘밸리를 탄생시킨 혁신과 기업가정신의 산실', at: 'stanford' },
+      { t: '16:30', te: '~18:00', tag: '인프라 체험', name: 'Google Visitor Experience', en: 'Google Visitor Experience', desc: '구글의 창의적인 아이디어 엿보기', at: 'google' }] },
+    { d: '1/21', w: '목', we: 'Thu', stay: '3박', title: '미네르바 · NASA · 애플 파크', en: 'Minerva · NASA Ames · Apple Park', route: ['hotel', 'minerva', 'nasa', 'apple', 'hotel'], items: [
+      { t: '10:00', te: '~11:30', tag: '벤치마킹', name: 'Minerva University', en: 'Digital-based future university innovation', desc: '디지털 기반 미래대학의 혁신', at: 'minerva' },
+      { t: '14:00', te: '~16:00', tag: '인프라 체험', name: 'NASA Ames Visitor Center', en: 'NASA Ames Visitor Center', desc: '인류의 한계를 넘어, 미래를 개척하는 첨단 과학기술', at: 'nasa' },
+      { t: '16:30', te: '~18:00', tag: '인프라 체험', name: 'Apple Park Visitor Center', en: 'Apple Park Visitor Center', desc: '애플의 혁신과 창의', at: 'apple' }] },
     { d: '1/22', w: '금', we: 'Fri', stay: '4박', title: 'UC 버클리 · 인텔 박물관', en: 'UC Berkeley · Intel Museum', route: ['hotel', 'scet', 'intel', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: '대학행정혁신', name: 'UC Berkeley SCET', en: 'AI-based university administration innovation', desc: '창업혁신학술센터 · AI 기반 대학행정 혁신', at: 'scet' },
-      { t: '오후', te: 'PM', tag: '인프라 체험', name: 'Intel Museum', en: 'Semiconductor & computing innovation', desc: '반도체·컴퓨팅 혁신 체험', at: 'intel' }] },
-    { d: '1/23', w: '토', we: 'Sat', stay: '5박', title: '자체 연구 워크숍', en: 'Research workshop', route: [], items: [
-      { t: '종일', te: 'All day', tag: '자체 연구 워크숍', name: '종일 · 대학 자체 일정', en: 'Full-day university workshop', at: 'hotel' }] },
-    { d: '1/24', w: '일', we: 'Sun', stay: '6박', title: '샌프란시스코 랜드마크', en: 'SF landmarks', route: ['hotel', 'ggb', 'sausalito', 'pier39', 'lombard', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: '현지 인프라 체험', name: '금문교 · 소살리토 랜드마크 탐방', en: 'Golden Gate Bridge & Sausalito', at: 'ggb' },
-      { t: '오후', te: 'PM', tag: '현지 인프라 체험', name: '피어39 · 롬바드스트릿 도심 탐방', en: 'Pier 39 & Lombard Street', at: 'pier39' }] },
+      { t: '10:00', te: '~11:30', tag: '벤치마킹', name: 'UC Berkeley SCET', en: 'AI-based university administration innovation', desc: 'AI 기반 대학행정 혁신', at: 'scet' },
+      { t: '14:00', te: '~16:00', tag: '인프라 체험', name: 'Intel Museum', en: 'Intel Museum', desc: '인텔의 역사와 발자취', at: 'intel' },
+      { t: '17:00', te: 'Dinner', tag: '석식', name: '석식 후 호텔 이동 (18:00)', en: 'Dinner, back to hotel at 18:00' }] },
+    { d: '1/23', w: '토', we: 'Sat', stay: '5박', title: '자체 워크숍 (자체활동)', en: 'Self-led workshop', route: [], items: [
+      { t: '종일', te: 'All day', tag: '자체 워크숍', name: '연수 참가자 자체 Review', en: 'Participant review workshop', desc: '중식·석식 자율', at: 'hotel' }] },
+    { d: '1/24', w: '일', we: 'Sun', stay: '6박', title: '자체 워크숍 (자체활동)', en: 'Self-led workshop', route: [], items: [
+      { t: '종일', te: 'All day', tag: '자체 워크숍', name: '연수 참가자 자체 Review', en: 'Participant review workshop', desc: '중식·석식 자율', at: 'hotel' }] },
     { d: '1/25', w: '월', we: 'Mon', stay: '7박', title: 'OpenAI · SF State', en: 'OpenAI · SF State', route: ['hotel', 'openai', 'sfsu', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: 'AI Agent', name: 'OpenAI', en: 'AI agents & the future of work', desc: 'AI Agent와 미래 업무혁신', at: 'openai' },
-      { t: '오후', te: 'PM', tag: '인프라 체험', name: 'SF State', en: 'Global campus tour', desc: '글로벌 캠퍼스 탐방', at: 'sfsu' }] },
-    { d: '1/26', w: '화', we: 'Tue', stay: '8박', title: 'Google · 산호세 주립대', en: 'Google · San José State', route: ['hotel', 'google', 'sjsu', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: 'AI 업무혁신', name: 'Google', en: 'AI-driven ways of working', desc: 'AI 기반 일하는 방식 혁신', at: 'google' },
-      { t: '오후', te: 'PM', tag: '인프라 체험', name: 'San José State University', en: 'Campus tour', desc: '캠퍼스 탐방', at: 'sjsu' }] },
-    { d: '1/27', w: '수', we: 'Wed', stay: '9박', title: 'Plug and Play · 워크숍', en: 'Plug and Play · Workshop', route: ['hotel', 'pnp', 'hotel'], items: [
-      { t: '오전', te: 'AM', tag: 'AI 산업생태계', name: 'Plug and Play', en: 'Silicon Valley AI innovation ecosystem', desc: '실리콘밸리 AI 혁신생태계', at: 'pnp' },
-      { t: '오후', te: 'PM', tag: '적용과제 도출 워크숍', name: '방문 결과 정리 · 적용과제 도출', en: 'Wrap-up & action items', at: 'hotel' }] },
-    { d: '1/28', w: '목', we: 'Thu', stay: '기내 1박', title: '워크숍 · 귀국', en: 'Workshop · Departure', route: ['hotel', 'sfo'], items: [
-      { t: '오전', te: 'AM', tag: '자체 연구 워크숍', name: '종일 · 대학 자체 일정', en: 'University workshop', at: 'hotel' },
-      { t: '오후', te: 'PM', tag: '공항 이동', name: '석식 후 출발', en: 'Dinner, then to the airport', at: 'sfo' },
-      { t: '귀국', te: 'Flight', tag: '귀국', name: '아시아나 OZ211 (대한항공 변경 예정)', en: 'Asiana OZ211 · SFO 23:00 →', desc: 'SFO 23:00 출발', at: 'sfo' }] },
+      { t: '10:00', te: '~11:30', tag: '벤치마킹', name: 'OpenAI', en: 'AI agents & the future of work', desc: 'AI Agent와 미래 업무 혁신', at: 'openai' },
+      { t: '14:00', te: '~16:30', tag: '인프라 체험', name: '샌프란시스코 주립대 캠퍼스 탐방', en: 'SF State campus tour', desc: '다양성과 포용성을 기반으로 한 글로벌 인재 양성의 현장', at: 'sfsu' }] },
+    { d: '1/26', w: '화', we: 'Tue', stay: '8박', title: 'Google · Plug and Play · 산호세 주립대', en: 'Google · Plug and Play · SJSU', route: ['hotel', 'google', 'pnp', 'sjsu', 'hotel'], items: [
+      { t: '10:00', te: '~11:30', tag: '벤치마킹', name: 'Google', en: 'AI-driven ways of working', desc: 'AI 기반 일하는 방식 혁신', at: 'google' },
+      { t: '14:00', te: '~15:30', tag: '벤치마킹', name: 'Plug and Play', en: 'Silicon Valley AI innovation ecosystem', desc: '실리콘밸리 AI 혁신생태계', at: 'pnp' },
+      { t: '16:00', te: '~17:30', tag: '인프라 체험', name: '산호세 주립대 캠퍼스 탐방', en: 'San José State campus tour', desc: '실리콘밸리 산업과 대학을 연결하는 실무형 인재 양성의 현장', at: 'sjsu' }] },
+    { d: '1/27', w: '수', we: 'Wed', stay: '9박', title: '레드우즈 · 산타크루즈', en: 'Redwoods · Santa Cruz', route: ['hotel', 'henry', 'boardwalk', 'hotel'], items: [
+      { t: '9:30', te: '~11:30', tag: '이문화 체험', name: '헨리 코웰 레드우즈 주립공원', en: 'Henry Cowell Redwoods State Park', at: 'henry' },
+      { t: '14:00', te: '~17:00', tag: '이문화 체험', name: '산타크루즈 비치 보드워크', en: 'Santa Cruz Beach Boardwalk', at: 'boardwalk' }] },
+    { d: '1/28', w: '목', we: 'Thu', stay: '기내 1박', title: 'SF 시티투어 · 귀국', en: 'SF city tour · Departure', route: ['hotel', 'lombard', 'twin', 'ggpark', 'pier39', 'sausalito', 'sfo'], items: [
+      { t: '9:00', te: 'Check-out', tag: '체크아웃', name: '호텔 체크아웃 · 이동', en: 'Hotel check-out', at: 'hotel' },
+      { t: '10:00', te: '~11:10', tag: '이문화 체험', name: '롬바드 스트리트 · 케이블카 시티투어 · 트윈 픽스', en: 'Lombard St · cable car · Twin Peaks', at: 'twin' },
+      { t: '14:00', te: '~16:00', tag: '이문화 체험', name: '골든게이트 공원 · 피셔맨스 워프 · 소살리토', en: "Golden Gate Park · Fisherman's Wharf · Sausalito", at: 'sausalito' },
+      { t: '20:00', te: 'SFO', tag: '공항', name: '석식(18:00) 후 공항 도착 · 출국 수속', en: 'Dinner, then SFO check-in', at: 'sfo' },
+      { t: '23:00', te: 'KE028', tag: '귀국', name: '대한항공 KE028 귀국편 탑승', en: 'Korean Air KE028 · SFO 23:00 →', at: 'sfo' }] },
     { d: '1/29', w: '금', we: 'Fri', stay: '', title: '기내 · 날짜변경선 통과', en: 'In flight · crossing the date line', route: [], items: [
       { t: '기내', te: 'In flight', tag: '이동', name: '날짜변경선 통과', en: 'Crossing the International Date Line' }] },
     { d: '1/30', w: '토', we: 'Sat', stay: '', title: '인천 도착', en: 'Arrive in Incheon', route: [], items: [
-      { t: '도착', te: 'Arrival', tag: '귀국', name: '인천 05:10 도착', en: 'Arrive ICN 05:10' }] },
+      { t: '5:10', te: 'ICN T2', tag: '귀국', name: '인천공항 제2터미널 도착 · 해산', en: 'Arrive ICN Terminal 2' }] },
   ];
 
   const fmtKo = (m) => m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}`;
@@ -344,8 +358,8 @@
     layer.addTo(map); routeLayer.addTo(map);
     // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
     map.setMaxBounds(null);
-    map.setMinZoom(Q.homeZoom() - (innerWidth < 720 ? 1.75 : 0.75));
-    map.setMaxBounds(innerWidth < 720 ? L.latLngBounds([[36.5, -123.4], [38.6, -120.9]]) : L.latLngBounds([[37.12, -122.78], [38.02, -121.55]]));
+    map.setMinZoom(Q.homeZoom() - (innerWidth < 720 ? 2.5 : 1.5));
+    map.setMaxBounds(innerWidth < 720 ? L.latLngBounds([[36.5, -123.4], [38.6, -120.9]]) : L.latLngBounds([[36.80, -122.85], [38.05, -121.50]]));
     showHotel();
     DAYS.slice(0, 3).forEach(prefetch);
   }
