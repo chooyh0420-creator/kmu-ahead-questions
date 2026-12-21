@@ -57,11 +57,14 @@
   const val = (key, item) => (rep[key] && rep[key][item] ? rep[key][item].text : '');
   const meta = (key) => { try { return JSON.parse(val(key, 'meta') || '{}'); } catch (e) { return {}; } };
   const people = () => Object.keys(rep).filter(k => !k.startsWith('M:') && rep[k].meta).sort((a, b) => S.NAMES.indexOf(a) - S.NAMES.indexOf(b));
+  // 질문마다 한 칸(memo). 예전 두 칸(ans·note)에 쓴 글이 있으면 memo가 비었을 때 대신 보여 줘요
+  const legacy = (key, id) => [val(key, `${id}:ans`), val(key, `${id}:note`)].filter(t => t && t.trim()).join('\n\n');
+  const qtext = (key, id) => { const m = val(key, `${id}:memo`); return m && m.trim() ? m : legacy(key, id); };
   const qsOf = (name) => (Q ? Q.orig.filter(x => x.name === name) : []);
   const lastTime = (key) => Object.values(rep[key] || {}).map(v => v.time).sort().pop() || '';
 
   function progress(key) {
-    const qs = qsOf(key); const filled = qs.filter(x => val(key, `${x.id}:ans`).trim()).length;
+    const qs = qsOf(key); const filled = qs.filter(x => qtext(key, x.id).trim()).length;
     const sums = SUMS.filter(s => val(key, s[0]).trim()).length;
     return { qs: qs.length, filled, sums, pct: Math.round((filled + sums) / Math.max(1, qs.length + SUMS.length) * 100) };
   }
@@ -106,7 +109,7 @@
             <span class="rp-topic">${esc(m.title || '연구 주제를 정해 주세요')}</span>
             <span class="rp-mods">${(m.modules || []).map(x => `<i>${esc(x)}</i>`).join('')}</span>
             <span class="rp-prog"><i style="width:${p.pct}%"></i></span>
-            <span class="rp-meta">질문 ${p.filled}/${p.qs} 답변 · 정리 ${p.sums}/${SUMS.length} · ${p.pct}%${lastTime(k) ? ' · ' + esc(S.ago(lastTime(k))) : ''}</span>
+            <span class="rp-meta">질문 ${p.filled}/${p.qs} 작성 · 정리 ${p.sums}/${SUMS.length} · ${p.pct}%${lastTime(k) ? ' · ' + esc(S.ago(lastTime(k))) : ''}</span>
           </button>`; }).join('')}
         <button class="rp-card rp-add" data-add><span>＋</span><b>내 보고서 만들기</b><small>이름을 고르면 내가 쓴 사전 질문이 자동으로 들어와요</small></button>
       </div>
@@ -123,13 +126,15 @@
             <span class="rp-meta">${lastTime('M:' + mod) ? '최근 수정 ' + esc(S.ago(lastTime('M:' + mod))) : '공동 정리 칸이 비어 있어요'}</span>
           </button>`; }).join('')}
       </div>
-      <p class="rp-hint">모듈 보고서는 그 분야로 분류된 모든 사람의 질문·현장 답변과, 그 모듈을 고른 사람들의 시사점을 자동으로 모아요. 개요·종합 시사점·적용 방안은 모듈 구성원이 함께 써요.</p>`}`;
+      <p class="rp-hint">모듈 보고서는 그 분야로 분류된 모든 사람의 질문·정리 내용과, 그 모듈을 고른 사람들의 시사점을 자동으로 모아요. 개요·종합 시사점·적용 방안은 모듈 구성원이 함께 써요.</p>`}`;
   }
 
   /* ── 화면: 개인 작성 ── */
-  function field(key, item, label, ph, rows = 3) {
-    return `<label class="rp-f"><span>${label}</span><textarea data-k="${esc(key)}" data-i="${esc(item)}" rows="${rows}" placeholder="${esc(ph)}">${esc(val(key, item))}</textarea></label>`;
+  function field(key, item, label, ph, rows = 3, fallback = '') {
+    const cur = val(key, item);
+    return `<label class="rp-f"><span>${label}</span><textarea data-k="${esc(key)}" data-i="${esc(item)}" rows="${rows}" placeholder="${esc(ph)}">${esc(cur && cur.trim() ? cur : fallback)}</textarea></label>`;
   }
+  const webDone = (v) => { const t = String(v || ''); return /있음/.test(t) && !/일부/.test(t); };
   function verdictBadge(v) {
     const t = String(v || '');
     if (/있음/.test(t) && !/일부/.test(t)) return '<i class="vd ok">✅ 인터넷에 있음</i>';
@@ -147,8 +152,9 @@
           ${m.web ? `<div class="rp-web"><b>인터넷에서 찾은 내용</b><p>${esc(m.web)}</p>${m.src ? `<small>출처: ${esc(m.src)}</small>` : ''}</div>` : ''}
           ${m.field_q ? `<div class="rp-fq"><b>현장에서 물어볼 질문</b><p>${esc(m.field_q)}</p></div>` : ''}
         </details>` : ''}
-        ${field(key, `${x.id}:ans`, '🎤 현장에서 들은 답변', '누가(직책) 뭐라고 답했는지, 숫자·사례 위주로 적어요', 3)}
-        ${field(key, `${x.id}:note`, '💡 시사점 · 관련 메모', '우리 대학과 비교, 더 알아볼 것, 자료 링크 등', 2)}
+        ${field(key, `${x.id}:memo`, '📝 내 정리', m && webDone(m.verdict)
+          ? '인터넷에서 이미 확인된 질문이에요. 사전조사 내용 중 기억할 점, 우리 대학에 적용할 점 등을 자유롭게 적어요'
+          : '현장에서 들은 답변, 느낀 점, 우리 대학 적용 아이디어까지 한 칸에 자유롭게 적어요', 4, legacy(key, x.id))}
       </article>`;
   }
   function renderPerson(key) {
@@ -163,7 +169,7 @@
         <span id="rpSave" class="rp-save"></span>
         <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
       </div>
-      <div class="rp-progress"><i style="width:${p.pct}%"></i><span>질문 ${p.filled}/${p.qs} 답변 · 정리 ${p.sums}/${SUMS.length}</span></div>
+      <div class="rp-progress"><i style="width:${p.pct}%"></i><span>질문 ${p.filled}/${p.qs} 작성 · 정리 ${p.sums}/${SUMS.length}</span></div>
       <nav class="rp-toc">${['기본 정보', ...orgs, '정리'].map((o, i) => `<a href="#" data-jump="${i}">${esc(o)}${byOrg[o] ? ` <small>${byOrg[o].length}</small>` : ''}</a>`).join('')}</nav>
       <section class="rp-sec" data-sec="0">
         <h3>기본 정보</h3>
@@ -190,7 +196,7 @@
     const key = 'M:' + mod;
     const qs = Q ? Q.orig.filter(x => x.field === mod) : [];
     const mem = people().filter(k => (meta(k).modules || []).includes(mod));
-    const answered = qs.filter(x => val(x.name, `${x.id}:ans`).trim()).length;
+    const answered = qs.filter(x => qtext(x.name, x.id).trim()).length;
     $('#rpBody').innerHTML = `
       <div class="rp-head">
         <button class="lnk rp-back" data-back>‹ 목록</button>
@@ -198,7 +204,7 @@
         <span id="rpSave" class="rp-save"></span>
         <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
       </div>
-      <p class="rp-hint">아래 개요·시사점·적용 방안은 모듈 구성원이 함께 쓰는 칸이에요. 기관별 질문과 현장 답변(${answered}/${qs.length})은 각자의 개인 노트에서 자동으로 모여요.</p>
+      <p class="rp-hint">아래 개요·시사점·적용 방안은 모듈 구성원이 함께 쓰는 칸이에요. 기관별 질문과 각자의 정리(${answered}/${qs.length})은 각자의 개인 노트에서 자동으로 모여요.</p>
       <section class="rp-sec">
         <h3>공동 정리</h3>
         ${field(key, 'sum:intro', '📝 Ⅰ. 모듈 개요 및 목적', '이 모듈이 다루는 범위와 연구 질문', 4)}
@@ -209,7 +215,7 @@
       <section class="rp-sec">
         <h3>자동으로 모이는 내용 <small>미리보기</small></h3>
         ${qs.length ? Object.entries(groupBy(qs, 'org')).sort((a, b) => orgRank(a[0]) - orgRank(b[0])).map(([o, xs]) => `
-          <div class="rp-agg"><b>${esc(o)}</b>${xs.map(x => `<p><span>${esc(x.name)}</span> ${esc(trim(x.q, 70))} ${val(x.name, `${x.id}:ans`).trim() ? '<i class="vd ok">답변 있음</i>' : '<i class="vd">작성 전</i>'}</p>`).join('')}</div>`).join('') : '<p class="rp-hint">이 분야로 분류된 질문이 없어요.</p>'}
+          <div class="rp-agg"><b>${esc(o)}</b>${xs.map(x => `<p><span>${esc(x.name)}</span> ${esc(trim(x.q, 70))} ${qtext(x.name, x.id).trim() ? '<i class="vd ok">작성함</i>' : '<i class="vd">작성 전</i>'}</p>`).join('')}</div>`).join('') : '<p class="rp-hint">이 분야로 분류된 질문이 없어요.</p>'}
       </section>`;
   }
   const groupBy = (xs, k) => xs.reduce((a, x) => ((a[x[k]] ||= []).push(x), a), {});
@@ -225,7 +231,7 @@
     const extraOrgs = Object.keys(rep[key] || {}).filter(i => i.startsWith('org:')).map(i => i.slice(4)).filter(o => !byOrg[o]);
     let n = 0;
     const orgHtml = orgs.concat(extraOrgs).map(o => {
-      const xs = (byOrg[o] || []).filter(x => !onlyFilled || val(key, `${x.id}:ans`).trim() || val(key, `${x.id}:note`).trim());
+      const xs = (byOrg[o] || []).filter(x => !onlyFilled || qtext(key, x.id).trim());
       const other = val(key, `org:${o}`);
       if (onlyFilled && !xs.length && !other.trim()) return '';
       n++;
@@ -233,8 +239,7 @@
         const mm = Q.merged[x.mno];
         return `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))}</h4>
           ${mm && mm.web ? `<p class="doc-lab">사전조사</p><p class="doc-pre">${para(trim(mm.web, 600))}</p>` : ''}
-          <p class="doc-lab">현장 답변</p>${block(val(key, `${x.id}:ans`))}
-          ${val(key, `${x.id}:note`).trim() ? `<p class="doc-lab">시사점</p>${block(val(key, `${x.id}:note`))}` : ''}</div>`;
+          <p class="doc-lab">정리 내용</p>${block(qtext(key, x.id))}</div>`;
       }).join('') + (other.trim() ? `<p class="doc-lab">기타 관찰</p>${block(other)}` : '');
     }).join('');
     return `
@@ -253,11 +258,10 @@
     const byOrg = groupBy(qs, 'org');
     let n = 0;
     const orgHtml = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b)).map(o => {
-      const xs = byOrg[o].filter(x => !onlyFilled || val(x.name, `${x.id}:ans`).trim());
+      const xs = byOrg[o].filter(x => !onlyFilled || qtext(x.name, x.id).trim());
       if (!xs.length) return ''; n++;
       return `<h3>${n}. ${esc(o)}</h3>` + xs.map((x, i) => `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))} <span class="doc-by">(${esc(x.name)})</span></h4>
-        <p class="doc-lab">현장 답변</p>${block(val(x.name, `${x.id}:ans`))}
-        ${val(x.name, `${x.id}:note`).trim() ? `<p class="doc-lab">시사점</p>${block(val(x.name, `${x.id}:note`))}` : ''}</div>`).join('');
+        <p class="doc-lab">정리 내용</p>${block(qtext(x.name, x.id))}</div>`).join('');
     }).join('');
     const memIns = mem.filter(k => !onlyFilled || val(k, 'sum:insight').trim()).map(k => `<h4>${esc(k)} ${meta(k).title ? `— ${esc(meta(k).title)}` : ''}</h4>${block(val(k, 'sum:insight'))}`).join('');
     return `
