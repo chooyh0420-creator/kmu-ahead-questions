@@ -1,0 +1,410 @@
+/* 개인 · 모듈별 보고서 · personal & module report notebooks
+   질문은 '2027 KMU AHEAD 사전질문 통합본'(①기존질문·②합친질문·③인터넷조사·④현장질문)과
+   '사전질문지'의 '질문 입력' 탭에서 읽고, 작성한 내용은 사전질문지의 '보고서' 탭에 칸별로 저장해요. */
+(() => {
+  'use strict';
+  const S = window.QSHARE;
+  const esc = S.esc;
+  const $ = (q, r = document) => r.querySelector(q);
+  const MERGED_ID = '1uKp4isPGqiZSr0HOPTajyXAbAL3gTqFtXPJTODulEjE';
+  const MODULES = [['교육', '🎓', 'Education'], ['행정', '🗂️', 'Administration'], ['재정', '💰', 'Finance']];
+  const ORG_ORDER = ['Stanford', 'UC Berkeley', 'Minerva', 'OpenAI', 'Google', 'Plug and Play', '전 기관 공통'];
+  const SUMS = [
+    ['sum:intro', 'Ⅰ. 연구 배경 및 목적', '왜 이 주제를 골랐는지, 우리 대학의 현재 상황과 문제의식을 적어요.'],
+    ['sum:insight', 'Ⅲ. 종합 시사점', '여러 기관에서 공통으로 본 점, 가장 인상 깊었던 점을 적어요.'],
+    ['sum:apply', 'Ⅳ. 우리 대학 적용 방안', '바로 해 볼 수 있는 것 / 중장기로 검토할 것을 나눠 적으면 좋아요.'],
+    ['sum:plan', 'Ⅴ. 향후 계획 및 제언', '후속 과제, 필요한 협조, 예산·조직 제언 등을 적어요.']];
+  const POLL_MS = 45000, SAVE_MS = 1200;
+
+  let Q = null;            // 질문 데이터 { orig: [...], merged: {S-1: {...}}, extra: [...] }
+  let rep = {};            // rep[key][item] = { text, name, time }
+  let view = { tab: 'person', key: null };   // tab: person | module
+  let active = false, built = false, timer = 0;
+  const dirty = new Map(); // `${key}|${item}` -> { text, t }
+  const saveTimers = new Map();
+
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const orgsOf = (s) => String(s || '').split(/\s*,\s*/).filter(Boolean);
+  const orgRank = (o) => { const i = ORG_ORDER.indexOf(o); return i < 0 ? 50 : i; };
+
+  /* ── 데이터 읽기 ── */
+  async function loadQuestions() {
+    const [o, m, w, f, inp] = await Promise.all([
+      S.read('①기존질문', MERGED_ID), S.read('②합친질문', MERGED_ID), S.read('③인터넷조사', MERGED_ID),
+      S.read('④현장질문(알짜)', MERGED_ID), S.read('질문 입력')]);
+    if (!o || !o.length) return false;
+    const merged = {};
+    (m || []).forEach(r => { if (r[0]) merged[r[0]] = { no: r[0], org: r[1], field: r[2], q: r[4], verdict: r[5] }; });
+    (w || []).forEach(r => { if (r[0] && merged[r[0]]) Object.assign(merged[r[0]], { web: r[2], src: r[3], verdict: r[4] || merged[r[0]].verdict }); });
+    (f || []).forEach(r => { if (r[0] && merged[r[0]]) Object.assign(merged[r[0]], { field_q: r[3], owner: r[2] }); });
+    const orig = o.filter(r => r[0] && r[1]).map(r => ({ id: 'q' + String(r[0]).replace(/\.0$/, ''), no: String(r[0]).replace(/\.0$/, ''), name: norm(r[1]), dept: norm(r[2]), org: norm(r[3]), field: norm(r[4]), q: r[5], prio: r[6], mno: norm(r[7]) }));
+    const known = new Set(orig.map(x => norm(x.q)));
+    const extra = (inp || []).filter(r => r[1] && r[5] && r[1] !== '작성자' && !known.has(norm(r[5])))
+      .map(r => ({ id: 'n' + String(r[0]).replace(/\.0$/, '') + '_' + norm(r[5]).length, no: String(r[0]).replace(/\.0$/, ''), name: norm(r[1]), dept: norm(r[2]), org: norm(r[3]), field: norm(r[4]), q: r[5], prio: r[6], mno: '', extra: true }));
+    Q = { orig: orig.concat(extra), merged };
+    return true;
+  }
+  async function loadRep() {
+    const r = await S.read(S.TAB.rep);
+    if (r === null) return false;
+    const next = {};
+    r.forEach(x => { if (!x[0] || !x[1]) return; (next[x[0]] ||= {})[x[1]] = { text: x[2], name: x[3], time: x[4] }; });
+    // 아직 저장 중인 칸은 내가 쓴 내용을 우선
+    dirty.forEach((v, k) => { const [key, item] = k.split('|'); (next[key] ||= {})[item] = { text: v.text, name: S.getName(), time: new Date().toISOString() }; });
+    rep = next;
+    return true;
+  }
+  const val = (key, item) => (rep[key] && rep[key][item] ? rep[key][item].text : '');
+  const meta = (key) => { try { return JSON.parse(val(key, 'meta') || '{}'); } catch (e) { return {}; } };
+  const people = () => Object.keys(rep).filter(k => !k.startsWith('M:') && rep[k].meta).sort((a, b) => S.NAMES.indexOf(a) - S.NAMES.indexOf(b));
+  const qsOf = (name) => (Q ? Q.orig.filter(x => x.name === name) : []);
+  const lastTime = (key) => Object.values(rep[key] || {}).map(v => v.time).sort().pop() || '';
+
+  function progress(key) {
+    const qs = qsOf(key); const filled = qs.filter(x => val(key, `${x.id}:ans`).trim()).length;
+    const sums = SUMS.filter(s => val(key, s[0]).trim()).length;
+    return { qs: qs.length, filled, sums, pct: Math.round((filled + sums) / Math.max(1, qs.length + SUMS.length) * 100) };
+  }
+
+  /* ── 저장 ── */
+  function queueSave(key, item, text) {
+    const k = key + '|' + item;
+    dirty.set(k, { text, t: Date.now() });
+    (rep[key] ||= {})[item] = { text, name: S.getName(), time: new Date().toISOString() };
+    setStatus('saving');
+    clearTimeout(saveTimers.get(k));
+    saveTimers.set(k, setTimeout(async () => {
+      const cur = dirty.get(k); if (!cur) return;
+      const r = await S.post({ action: 'rep', key, item, text: cur.text, name: S.getName() || '' });
+      if (dirty.get(k) === cur) dirty.delete(k);
+      setStatus(r.ok ? 'saved' : 'fail');
+      try { S.store.set('qa_rep_' + k, cur.text); } catch (e) {}
+    }, SAVE_MS));
+  }
+  function setStatus(s) {
+    const el = $('#rpSave'); if (!el) return;
+    el.className = 'rp-save ' + s;
+    el.textContent = s === 'saving' ? '저장 중…' : s === 'saved' ? `저장됨 ✓ ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}` : '저장 실패 · 잠시 뒤 다시 입력해 주세요';
+  }
+
+  /* ── 화면: 첫 화면 (사람 카드 / 모듈 카드) ── */
+  function renderHome() {
+    const ps = people();
+    const used = new Set(ps);
+    const box = $('#rpBody');
+    box.innerHTML = `
+      <div class="rp-tabs" role="tablist">
+        <button data-tab="person" class="${view.tab === 'person' ? 'on' : ''}">👤 개인 보고서</button>
+        <button data-tab="module" class="${view.tab === 'module' ? 'on' : ''}">🧩 모듈 보고서 <small>교육·행정·재정</small></button>
+      </div>
+      ${view.tab === 'person' ? `
+      <div class="rp-grid">
+        ${ps.map(k => { const m = meta(k), p = progress(k); return `
+          <button class="rp-card" data-open="${esc(k)}">
+            <span class="rp-av">${esc(k.slice(-2))}</span>
+            <b>${esc(k)}</b><small>${esc(m.dept || (qsOf(k)[0] || {}).dept || '')}</small>
+            <span class="rp-topic">${esc(m.title || '연구 주제를 정해 주세요')}</span>
+            <span class="rp-mods">${(m.modules || []).map(x => `<i>${esc(x)}</i>`).join('')}</span>
+            <span class="rp-prog"><i style="width:${p.pct}%"></i></span>
+            <span class="rp-meta">질문 ${p.filled}/${p.qs} 답변 · 정리 ${p.sums}/${SUMS.length} · ${p.pct}%${lastTime(k) ? ' · ' + esc(S.ago(lastTime(k))) : ''}</span>
+          </button>`; }).join('')}
+        <button class="rp-card rp-add" data-add><span>＋</span><b>내 보고서 만들기</b><small>이름을 고르면 내가 쓴 사전 질문이 자동으로 들어와요</small></button>
+      </div>
+      <div class="rp-pick" id="rpPick" hidden>
+        <p>누구의 보고서를 만들까요?</p>
+        <div class="idm-chips">${S.NAMES.filter(n => !used.has(n)).map(n => `<button type="button" data-new="${esc(n)}">${esc(n)} <small>${qsOf(n).length}문항</small></button>`).join('')}</div>
+        <form data-newform><input maxlength="12" placeholder="목록에 없다면 이름 직접 입력"><button class="btn-main">만들기</button></form>
+      </div>` : `
+      <div class="rp-grid">
+        ${MODULES.map(([mod, ico, en]) => { const qn = Q ? Q.orig.filter(x => x.field === mod).length : 0; const mem = ps.filter(k => (meta(k).modules || []).includes(mod)); return `
+          <button class="rp-card rp-mod" data-mod="${esc(mod)}">
+            <span class="rp-av">${ico}</span><b>${esc(mod)} 모듈</b><small>${en}</small>
+            <span class="rp-topic">관련 질문 ${qn}개 · 참여 ${mem.length ? mem.map(esc).join(', ') : '아직 없음'}</span>
+            <span class="rp-meta">${lastTime('M:' + mod) ? '최근 수정 ' + esc(S.ago(lastTime('M:' + mod))) : '공동 정리 칸이 비어 있어요'}</span>
+          </button>`; }).join('')}
+      </div>
+      <p class="rp-hint">모듈 보고서는 그 분야로 분류된 모든 사람의 질문·현장 답변과, 그 모듈을 고른 사람들의 시사점을 자동으로 모아요. 개요·종합 시사점·적용 방안은 모듈 구성원이 함께 써요.</p>`}`;
+  }
+
+  /* ── 화면: 개인 작성 ── */
+  function field(key, item, label, ph, rows = 3) {
+    return `<label class="rp-f"><span>${label}</span><textarea data-k="${esc(key)}" data-i="${esc(item)}" rows="${rows}" placeholder="${esc(ph)}">${esc(val(key, item))}</textarea></label>`;
+  }
+  function verdictBadge(v) {
+    const t = String(v || '');
+    if (/있음/.test(t) && !/일부/.test(t)) return '<i class="vd ok">✅ 인터넷에 있음</i>';
+    if (/일부/.test(t)) return '<i class="vd mid">❓ 일부만 있음</i>';
+    if (/없/.test(t)) return '<i class="vd no">❌ 공개 자료 없음</i>';
+    return '';
+  }
+  function qCard(key, x) {
+    const m = Q.merged[x.mno] || null;
+    return `
+      <article class="rp-q" id="rq-${x.id}">
+        <header><span class="rp-qno">${x.extra ? '추가' : '#' + esc(x.no)}</span>${x.prio ? `<span class="rp-prio">${esc(x.prio)}</span>` : ''}${m ? `<span class="rp-mno">${esc(m.no)}</span>${verdictBadge(m.verdict)}` : ''}</header>
+        <p class="rp-qtx">${esc(x.q)}</p>
+        ${m ? `<details class="rp-pre"><summary>📚 사전조사 · 현장질문 보기</summary>
+          ${m.web ? `<div class="rp-web"><b>인터넷에서 찾은 내용</b><p>${esc(m.web)}</p>${m.src ? `<small>출처: ${esc(m.src)}</small>` : ''}</div>` : ''}
+          ${m.field_q ? `<div class="rp-fq"><b>현장에서 물어볼 질문</b><p>${esc(m.field_q)}</p></div>` : ''}
+        </details>` : ''}
+        ${field(key, `${x.id}:ans`, '🎤 현장에서 들은 답변', '누가(직책) 뭐라고 답했는지, 숫자·사례 위주로 적어요', 3)}
+        ${field(key, `${x.id}:note`, '💡 시사점 · 관련 메모', '우리 대학과 비교, 더 알아볼 것, 자료 링크 등', 2)}
+      </article>`;
+  }
+  function renderPerson(key) {
+    const m = meta(key), qs = qsOf(key);
+    const byOrg = {}; qs.forEach(x => { (byOrg[x.org] ||= []).push(x); });
+    const orgs = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b));
+    const p = progress(key);
+    $('#rpBody').innerHTML = `
+      <div class="rp-head">
+        <button class="lnk rp-back" data-back>‹ 목록</button>
+        <div class="rp-who"><b>${esc(key)}</b> 의 보고서 노트 <small>${esc(m.dept || (qs[0] || {}).dept || '')}</small></div>
+        <span id="rpSave" class="rp-save"></span>
+        <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
+      </div>
+      <div class="rp-progress"><i style="width:${p.pct}%"></i><span>질문 ${p.filled}/${p.qs} 답변 · 정리 ${p.sums}/${SUMS.length}</span></div>
+      <nav class="rp-toc">${['기본 정보', ...orgs, '정리'].map((o, i) => `<a href="#" data-jump="${i}">${esc(o)}${byOrg[o] ? ` <small>${byOrg[o].length}</small>` : ''}</a>`).join('')}</nav>
+      <section class="rp-sec" data-sec="0">
+        <h3>기본 정보</h3>
+        <label class="rp-f"><span>📌 연구 주제</span><input data-meta="title" value="${esc(m.title || '')}" placeholder="예: AI 기반 장학 행정 자동화 방안"></label>
+        <div class="rp-f"><span>🧩 참여 모듈 <small>(여러 개 선택 가능)</small></span><div class="rp-modsel">${MODULES.map(([mod, ico]) => `<button type="button" data-modtoggle="${esc(mod)}" class="${(m.modules || []).includes(mod) ? 'on' : ''}">${ico} ${esc(mod)}</button>`).join('')}</div></div>
+        ${field(key, SUMS[0][0], '📝 ' + SUMS[0][1], SUMS[0][2], 4)}
+      </section>
+      ${orgs.map((o, i) => `
+      <section class="rp-sec" data-sec="${i + 1}">
+        <h3>${esc(o)} <small>질문 ${byOrg[o].length}개</small></h3>
+        ${byOrg[o].map(x => qCard(key, x)).join('')}
+        ${field(key, `org:${o}`, '👀 그 밖에 보고 들은 것', '질문 외에 인상 깊었던 시설·제도·대화 내용', 3)}
+      </section>`).join('')}
+      ${!qs.length ? `<section class="rp-sec"><h3>기관별 메모</h3><p class="rp-hint">사전질문지에 이 이름으로 쓴 질문이 없어요. 아래 칸에 기관별로 자유롭게 적어 주세요.</p>${['Stanford', 'UC Berkeley', 'Minerva', 'OpenAI', 'Google'].map(o => field(key, `org:${o}`, '🏛️ ' + o, '보고 들은 것, 시사점', 3)).join('')}</section>` : ''}
+      <section class="rp-sec" data-sec="${orgs.length + 1}">
+        <h3>정리</h3>
+        ${SUMS.slice(1).map(s => field(key, s[0], '✍️ ' + s[1], s[2], 5)).join('')}
+        <button class="lnk rp-del" data-delrep="${esc(key)}">이 보고서 노트 지우기</button>
+      </section>`;
+  }
+
+  /* ── 화면: 모듈 ── */
+  function renderModule(mod) {
+    const key = 'M:' + mod;
+    const qs = Q ? Q.orig.filter(x => x.field === mod) : [];
+    const mem = people().filter(k => (meta(k).modules || []).includes(mod));
+    const answered = qs.filter(x => val(x.name, `${x.id}:ans`).trim()).length;
+    $('#rpBody').innerHTML = `
+      <div class="rp-head">
+        <button class="lnk rp-back" data-back>‹ 목록</button>
+        <div class="rp-who"><b>${esc(mod)} 모듈</b> 공동 노트 <small>참여: ${mem.length ? mem.map(esc).join(', ') : '아직 없음 (개인 보고서에서 모듈을 골라 주세요)'}</small></div>
+        <span id="rpSave" class="rp-save"></span>
+        <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
+      </div>
+      <p class="rp-hint">아래 개요·시사점·적용 방안은 모듈 구성원이 함께 쓰는 칸이에요. 기관별 질문과 현장 답변(${answered}/${qs.length})은 각자의 개인 노트에서 자동으로 모여요.</p>
+      <section class="rp-sec">
+        <h3>공동 정리</h3>
+        ${field(key, 'sum:intro', '📝 Ⅰ. 모듈 개요 및 목적', '이 모듈이 다루는 범위와 연구 질문', 4)}
+        ${field(key, 'sum:insight', '✍️ Ⅲ. 종합 시사점', '구성원들의 시사점을 묶어 공통점을 정리해요', 5)}
+        ${field(key, 'sum:apply', '✍️ Ⅳ. 우리 대학 적용 방안', '단기 / 중장기로 나눠 적어요', 5)}
+        ${field(key, 'sum:plan', '✍️ Ⅴ. 향후 과제 및 제언', '예산·조직·협조가 필요한 것', 4)}
+      </section>
+      <section class="rp-sec">
+        <h3>자동으로 모이는 내용 <small>미리보기</small></h3>
+        ${qs.length ? Object.entries(groupBy(qs, 'org')).sort((a, b) => orgRank(a[0]) - orgRank(b[0])).map(([o, xs]) => `
+          <div class="rp-agg"><b>${esc(o)}</b>${xs.map(x => `<p><span>${esc(x.name)}</span> ${esc(trim(x.q, 70))} ${val(x.name, `${x.id}:ans`).trim() ? '<i class="vd ok">답변 있음</i>' : '<i class="vd">작성 전</i>'}</p>`).join('')}</div>`).join('') : '<p class="rp-hint">이 분야로 분류된 질문이 없어요.</p>'}
+      </section>`;
+  }
+  const groupBy = (xs, k) => xs.reduce((a, x) => ((a[x[k]] ||= []).push(x), a), {});
+  const trim = (s, n) => { s = norm(s); return s.length > n ? s.slice(0, n) + '…' : s; };
+
+  /* ── 보고서 문서 만들기 ── */
+  const para = (t) => esc(t).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+  const block = (t, empty = '(작성 전)') => t && t.trim() ? `<p>${para(t)}</p>` : `<p class="doc-empty">${empty}</p>`;
+  function docPerson(key, onlyFilled) {
+    const m = meta(key), qs = qsOf(key);
+    const byOrg = groupBy(qs, 'org');
+    const orgs = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b));
+    const extraOrgs = Object.keys(rep[key] || {}).filter(i => i.startsWith('org:')).map(i => i.slice(4)).filter(o => !byOrg[o]);
+    let n = 0;
+    const orgHtml = orgs.concat(extraOrgs).map(o => {
+      const xs = (byOrg[o] || []).filter(x => !onlyFilled || val(key, `${x.id}:ans`).trim() || val(key, `${x.id}:note`).trim());
+      const other = val(key, `org:${o}`);
+      if (onlyFilled && !xs.length && !other.trim()) return '';
+      n++;
+      return `<h3>${n}. ${esc(o)}</h3>` + xs.map((x, i) => {
+        const mm = Q.merged[x.mno];
+        return `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))}</h4>
+          ${mm && mm.web ? `<p class="doc-lab">사전조사</p><p class="doc-pre">${para(trim(mm.web, 600))}</p>` : ''}
+          <p class="doc-lab">현장 답변</p>${block(val(key, `${x.id}:ans`))}
+          ${val(key, `${x.id}:note`).trim() ? `<p class="doc-lab">시사점</p>${block(val(key, `${x.id}:note`))}` : ''}</div>`;
+      }).join('') + (other.trim() ? `<p class="doc-lab">기타 관찰</p>${block(other)}` : '');
+    }).join('');
+    return `
+      <h1>KMU AHEAD 2027 해외 벤치마킹 연수<br>개인 결과보고서</h1>
+      <table class="doc-info"><tr><th>작성자</th><td>${esc(key)}</td><th>소속</th><td>${esc(m.dept || (qs[0] || {}).dept || '')}</td></tr>
+        <tr><th>연구 주제</th><td colspan="3">${esc(m.title || '')}</td></tr>
+        <tr><th>참여 모듈</th><td>${esc((m.modules || []).join(', '))}</td><th>연수 기간</th><td>2027. 1. 19. ~ 1. 30.</td></tr></table>
+      <h2>${SUMS[0][1]}</h2>${block(val(key, SUMS[0][0]))}
+      <h2>Ⅱ. 기관별 방문 결과</h2>${orgHtml || '<p class="doc-empty">(작성 전)</p>'}
+      ${SUMS.slice(1).map(s => `<h2>${s[1]}</h2>${block(val(key, s[0]))}`).join('')}`;
+  }
+  function docModule(mod, onlyFilled) {
+    const key = 'M:' + mod;
+    const qs = Q.orig.filter(x => x.field === mod);
+    const mem = people().filter(k => (meta(k).modules || []).includes(mod));
+    const byOrg = groupBy(qs, 'org');
+    let n = 0;
+    const orgHtml = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b)).map(o => {
+      const xs = byOrg[o].filter(x => !onlyFilled || val(x.name, `${x.id}:ans`).trim());
+      if (!xs.length) return ''; n++;
+      return `<h3>${n}. ${esc(o)}</h3>` + xs.map((x, i) => `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))} <span class="doc-by">(${esc(x.name)})</span></h4>
+        <p class="doc-lab">현장 답변</p>${block(val(x.name, `${x.id}:ans`))}
+        ${val(x.name, `${x.id}:note`).trim() ? `<p class="doc-lab">시사점</p>${block(val(x.name, `${x.id}:note`))}` : ''}</div>`).join('');
+    }).join('');
+    const memIns = mem.filter(k => !onlyFilled || val(k, 'sum:insight').trim()).map(k => `<h4>${esc(k)} ${meta(k).title ? `— ${esc(meta(k).title)}` : ''}</h4>${block(val(k, 'sum:insight'))}`).join('');
+    return `
+      <h1>KMU AHEAD 2027 해외 벤치마킹 연수<br>${esc(mod)} 모듈 결과보고서</h1>
+      <table class="doc-info"><tr><th>모듈</th><td>${esc(mod)}</td><th>연수 기간</th><td>2027. 1. 19. ~ 1. 30.</td></tr>
+        <tr><th>참여자</th><td colspan="3">${esc(mem.join(', ') || '')}</td></tr></table>
+      <h2>Ⅰ. 모듈 개요 및 목적</h2>${block(val(key, 'sum:intro'))}
+      <h2>Ⅱ. 기관별 주요 내용</h2>${orgHtml || '<p class="doc-empty">(작성 전)</p>'}
+      <h2>Ⅲ. 종합 시사점</h2>${block(val(key, 'sum:insight'))}
+      ${memIns ? `<h3>참여자별 시사점</h3>${memIns}` : ''}
+      <h2>Ⅳ. 우리 대학 적용 방안</h2>${block(val(key, 'sum:apply'))}
+      <h2>Ⅴ. 향후 과제 및 제언</h2>${block(val(key, 'sum:plan'))}`;
+  }
+  let docKey = null;
+  function openDoc(key) {
+    docKey = key;
+    const only = $('#rpOnly').checked;
+    $('#rpDoc').innerHTML = key.startsWith('M:') ? docModule(key.slice(2), only) : docPerson(key, only);
+    $('#rpDocWrap').classList.add('show'); document.body.classList.add('rp-doc-open');
+  }
+  const closeDoc = () => { $('#rpDocWrap').classList.remove('show'); document.body.classList.remove('rp-doc-open'); docKey = null; };
+  const DOC_CSS = `body{font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:11pt;line-height:1.6;color:#111}h1{font-size:18pt;text-align:center;line-height:1.35}h2{font-size:14pt;border-bottom:2px solid #1f3864;padding-bottom:3px;margin-top:22pt}h3{font-size:12pt;color:#1f3864;margin-top:14pt}h4{font-size:11pt;margin:10pt 0 4pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 8px;font-size:10.5pt;text-align:left}th{background:#eef2f8;width:14%}.doc-lab{font-weight:bold;color:#555;margin:6pt 0 2pt;font-size:10pt}.doc-pre{color:#555;font-size:10pt}.doc-empty{color:#999}.doc-by{font-weight:normal;color:#666}`;
+  function docName() { return (docKey.startsWith('M:') ? `KMU_AHEAD_2027_${docKey.slice(2)}모듈_결과보고서` : `KMU_AHEAD_2027_개인결과보고서_${docKey}`); }
+  function downloadDoc() {
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(docName())}</title><style>${DOC_CSS}</style></head><body>${$('#rpDoc').innerHTML}</body></html>`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + html], { type: 'application/msword' }));
+    a.download = docName() + '.doc'; document.body.appendChild(a); a.click(); a.remove();
+    S.toast('워드 파일로 내려받았어요 📄');
+  }
+  async function copyDoc() {
+    const html = $('#rpDoc').innerHTML, text = $('#rpDoc').innerText;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([`<style>${DOC_CSS}</style>` + html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
+    catch (e) { try { await navigator.clipboard.writeText(text); } catch (e2) { return S.toast('복사하지 못했어요. 내용을 직접 선택해 복사해 주세요'); } }
+    S.toast('복사했어요! 한글·워드에 붙여 넣으세요 📋');
+  }
+
+  /* ── 공통 렌더 ── */
+  function render() {
+    if (!Q) return;
+    if (view.key && view.key.startsWith('M:')) renderModule(view.key.slice(2));
+    else if (view.key) renderPerson(view.key);
+    else renderHome();
+    document.querySelectorAll('#rpBody textarea').forEach(t => { if (t.value) t.style.height = Math.min(t.scrollHeight + 2, 640) + 'px'; });
+  }
+  function go(key) { view.key = key; $('#reports').classList.toggle('rp-editing', !!key); render(); $('#reports').scrollTop = 0; }
+
+  async function refresh(first) {
+    const ok = await loadRep();
+    const live = $('#rpLive');
+    if (!ok) { live.textContent = '연결이 잠시 불안정해요 · Retrying'; live.parentElement.classList.add('err'); return; }
+    live.parentElement.classList.remove('err');
+    live.textContent = `실시간 연동 · Live ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`;
+    // 입력 중인 화면은 다시 그리지 않아요 (커서가 튀지 않게). 목록 화면만 새로 고침
+    if (first || !view.key) render();
+  }
+
+  function build() {
+    const root = $('#reports');
+    root.innerHTML = `
+      <div class="rp-col">
+        <header class="feed-top">
+          <div class="brand-kicker">KMU AHEAD 2027 · 결과보고서 노트</div>
+          <h1>개인 · 모듈별 보고서 <span>Report notebooks</span></h1>
+          <p class="feed-sub">연수가 끝나면 <b>개인 보고서</b>와 <b>교육·행정·재정 모듈 보고서</b>를 내야 해요. 생각날 때마다 여기에 적어 두면, 버튼 하나로 보고서 형태로 정리돼요.<br>
+            <span>내 이름으로 만들면 사전질문지에 쓴 질문과 사전조사·현장질문이 자동으로 들어와요. 적는 즉시 저장되고, 팀원 모두 볼 수 있어요.</span></p>
+          <div class="feed-meta"><div class="live"><i></i><b id="rpLive">불러오는 중 · Loading</b></div><button class="me-chip" id="rpMe" type="button"></button></div>
+        </header>
+        <div id="rpBody"><p class="muted center">질문을 불러오는 중이에요…</p></div>
+      </div>
+      <div class="rp-docwrap" id="rpDocWrap">
+        <div class="rp-docbar">
+          <button class="lnk" data-closedoc>‹ 돌아가기</button>
+          <label class="rp-only"><input type="checkbox" id="rpOnly"> 작성한 것만</label>
+          <span class="sp"></span>
+          <button type="button" data-copy>📋 복사</button>
+          <button type="button" data-dl>⬇ 워드(.doc)</button>
+          <button type="button" data-print>🖨 인쇄 · PDF</button>
+        </div>
+        <article class="rp-doc" id="rpDoc"></article>
+      </div>`;
+    const paintMe = () => { const n = S.getName(); $('#rpMe').innerHTML = n ? `나 <b>${esc(n)}</b> <i>✎</i>` : '이름 정하기 <i>✎</i>'; };
+    S.onName(paintMe); paintMe();
+
+    root.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (t.closest('#rpMe')) return S.askName();
+      const tb = t.closest('[data-tab]'); if (tb) { view.tab = tb.dataset.tab; return render(); }
+      if (t.closest('[data-add]')) { const pk = $('#rpPick'); pk.hidden = !pk.hidden; return; }
+      const nw = t.closest('[data-new]'); if (nw) return createFor(nw.dataset.new);
+      const op = t.closest('[data-open]'); if (op) return go(op.dataset.open);
+      const md = t.closest('[data-mod]'); if (md) return go('M:' + md.dataset.mod);
+      if (t.closest('[data-back]')) return go(null);
+      const pv = t.closest('[data-preview]'); if (pv) return openDoc(pv.dataset.preview);
+      if (t.closest('[data-closedoc]')) return closeDoc();
+      if (t.closest('[data-print]')) return window.print();
+      if (t.closest('[data-dl]')) return downloadDoc();
+      if (t.closest('[data-copy]')) return copyDoc();
+      const jp = t.closest('[data-jump]'); if (jp) { e.preventDefault(); const s = root.querySelector(`.rp-sec[data-sec="${jp.dataset.jump}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      const mt = t.closest('[data-modtoggle]'); if (mt) {
+        const key = view.key, m = meta(key), mod = mt.dataset.modtoggle;
+        m.modules = (m.modules || []).includes(mod) ? m.modules.filter(x => x !== mod) : [...(m.modules || []), mod];
+        mt.classList.toggle('on'); return queueSave(key, 'meta', JSON.stringify(m));
+      }
+      const dl = t.closest('[data-delrep]'); if (dl) {
+        if (!confirm(`${dl.dataset.delrep} 님의 보고서 노트를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+        await S.post({ action: 'repdel', key: dl.dataset.delrep }); delete rep[dl.dataset.delrep]; go(null); S.toast('지웠어요');
+      }
+    });
+    root.addEventListener('submit', (e) => {
+      const f = e.target.closest('[data-newform]'); if (!f) return; e.preventDefault();
+      const v = S.cleanName(f.querySelector('input').value); if (v) createFor(v);
+    });
+    root.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.matches('textarea[data-k]')) {
+        queueSave(t.dataset.k, t.dataset.i, t.value);
+        t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 640) + 'px';
+      } else if (t.matches('input[data-meta]')) {
+        const key = view.key, m = meta(key); m[t.dataset.meta] = t.value.slice(0, 200); queueSave(key, 'meta', JSON.stringify(m));
+      }
+    });
+    $('#rpOnly').addEventListener('change', () => docKey && openDoc(docKey));
+    addEventListener('beforeunload', (e) => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
+  function createFor(name) {
+    if (!name) return;
+    if (!rep[name] || !rep[name].meta) {
+      const dept = (qsOf(name)[0] || {}).dept || '';
+      const field = (qsOf(name)[0] || {}).field;
+      queueSave(name, 'meta', JSON.stringify({ title: '', dept, modules: field ? [field] : [] }));
+    }
+    if (!S.getName()) S.setName(name);
+    go(name);
+  }
+
+  async function enter() {
+    document.body.classList.add('mode-reports'); active = true;
+    if (!built) { build(); built = true; }
+    if (!Q) {
+      const ok = await loadQuestions();
+      if (!ok) { $('#rpBody').innerHTML = '<p class="muted center">질문 시트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; }
+    }
+    await refresh(true);
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS);
+  }
+  function exit() { document.body.classList.remove('mode-reports'); active = false; clearInterval(timer); closeDoc(); }
+  window.QREPORTS = { enter, exit };
+})();

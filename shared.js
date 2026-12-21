@@ -3,7 +3,7 @@
   'use strict';
   const SHEET_ID = '1PwcnxWwf6DCnAaDzhMqLhebVmp-qepsUyfjW_r1KV1c';
   const SAVE_URL = 'https://script.google.com/macros/s/AKfycbw1rWoRfCSISmSWSCn0eiF7guFd5La7dC_LnWzje73ynuQufL5lyTUyYqcN6SBGT4SQ/exec';
-  const TAB = { like: '좋아요', cmt: '댓글', pack: '짐체크' };
+  const TAB = { like: '좋아요', cmt: '댓글', pack: '짐체크', photo: '사진', rep: '보고서' };
   const NAMES = ['추윤호', '주성현', '김진명', '정철종', '권재환', '안정훈', '황대관'];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,7 +20,7 @@
   const onName = (f) => listeners.push(f);
 
   /* ── 시트 읽기 · read a tab (JSONP). 탭이 아직 없으면 빈 목록 ── */
-  function read(sheet) {
+  function read(sheet, sheetId) {
     return new Promise((resolve) => {
       const cb = '__q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const s = document.createElement('script');
@@ -31,7 +31,7 @@
         done((r.table.rows || []).map(x => (x.c || []).map(c => (c && c.v != null) ? String(c.v) : '')));
       };
       s.onerror = () => done(null);
-      s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheet)}&headers=1&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+      s.src = `https://docs.google.com/spreadsheets/d/${sheetId || SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheet)}&headers=1&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
       document.head.appendChild(s);
     });
   }
@@ -42,6 +42,20 @@
       await fetch(SAVE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e) }; }
+  }
+
+  /* ── 저장 프로그램에 물어보기 · JSONP GET (용량 조회 등) ── */
+  function ask(action) {
+    return new Promise((resolve) => {
+      const cb = '__a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const s = document.createElement('script');
+      const done = (v) => { clearTimeout(t); delete window[cb]; s.remove(); resolve(v); };
+      const t = setTimeout(() => done(null), 20000);
+      window[cb] = (r) => done(r || null);
+      s.onerror = () => done(null);
+      s.src = `${SAVE_URL}?action=${encodeURIComponent(action)}&cb=${cb}&_=${Date.now()}`;
+      document.head.appendChild(s);
+    });
   }
 
   /* ── 작은 알림 · toast ── */
@@ -100,5 +114,5 @@
     const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate();
   };
 
-  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, toast, askName, ensureName, ago, cleanName };
+  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, ask, toast, askName, ensureName, ago, cleanName };
 })();

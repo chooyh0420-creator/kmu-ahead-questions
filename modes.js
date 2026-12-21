@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   // 왼쪽 메뉴 전환 · left-menu mode switching
-  const MODES = ['questions', 'schedule', 'meetings', 'places', 'packing'];
+  const MODES = ['questions', 'schedule', 'meetings', 'places', 'packing', 'photos', 'reports'];
   let mode = 'questions';
   function setMode(next) {
     if (!MODES.includes(next) || next === mode) return;
@@ -10,10 +10,14 @@
     if (mode === 'meetings') window.QMEET?.exit();
     if (mode === 'places') window.QPLACES?.exit();
     if (mode === 'packing') window.QPACK?.exit();
+    if (mode === 'photos') window.QPHOTOS?.exit();
+    if (mode === 'reports') window.QREPORTS?.exit();
     if (next === 'schedule') window.QSCHED?.enter();
     if (next === 'meetings') window.QMEET?.enter();
     if (next === 'places') window.QPLACES?.enter();
     if (next === 'packing') window.QPACK?.enter();
+    if (next === 'photos') window.QPHOTOS?.enter();
+    if (next === 'reports') window.QREPORTS?.enter();
     mode = next;
     document.querySelectorAll('.rail-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     try { history.replaceState(null, '', mode === 'questions' ? location.pathname : '#' + mode); } catch (e) {}
