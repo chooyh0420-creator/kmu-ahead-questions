@@ -8,6 +8,7 @@
   const AREAS = {
     valley: { ko: '실리콘밸리', en: 'Silicon Valley' },
     sf: { ko: '샌프란시스코', en: 'San Francisco' },
+    east: { ko: '이스트베이', en: 'East Bay' },
     far: { ko: '근교 일일 코스', en: 'Day trips' }
   };
   const PLACES = [
@@ -66,7 +67,67 @@
       site: ['https://www.montereybayaquarium.org/', '공식 사이트'],
       tags: [['warn', '티켓은 온라인 예매만'], ['warn', '숙소에서 편도 약 1시간 45분'], ['info', '자유일 하루를 통째로']],
       ko_cap: '캐너리 로우에 있는 대형 해양 수족관이에요. 거대한 켈프(다시마) 숲 수조가 대표 볼거리예요. 티켓은 공식 사이트에서 온라인으로만 팔아서 미리 사야 해요. 숙소에서 한쪽만 약 1시간 45분이라, 하루를 통째로 써야 해요.',
-      en_cap: 'A large marine aquarium on Cannery Row, best known for its giant kelp forest tank. Tickets are sold online only. It is about 1 h 45 min each way from the hotel, so plan a full day.' }
+      en_cap: 'A large marine aquarium on Cannery Row, best known for its giant kelp forest tank. Tickets are sold online only. It is about 1 h 45 min each way from the hotel, so plan a full day.' },
+    /* ── 교육·AI 인사이트 (공식 일정에 없는 곳) · education & AI picks ── */
+    { id: 'exploratorium', th: 'edu', area: 'sf', ico: '🔬', ko: '익스플로라토리움', en: 'Exploratorium', loc: '샌프란시스코 · Pier 15', locEn: 'San Francisco · Pier 15',
+      img: 'd/d9/Exploratorium_Pier_15_(San_Francisco).JPG', ll: [37.80090, -122.39853], drive: [50, 59.5],
+      site: ['https://www.exploratorium.edu/', '공식 사이트'],
+      tags: [['edu', '🎓 체험형 학습 · 교사 연수'], ['ok', '1/23(토) 10–17 · 1/24(일) 12–17'], ['warn', '월요일 휴관'], ['info', '성인 약 $36']],
+      ko_cap: '직접 만지고 실험하며 배우는 과학관이에요. 전시 뒤편에서는 ‘Teacher Institute’를 운영하며 중·고등 과학 교사 연수, 신규 교사 코칭, 수업 도구 개발을 해 와서 ‘가르치는 방식’을 보러 가기 좋아요. 3~4시간은 잡고 가세요.',
+      en_cap: 'A hands-on science museum where you learn by experimenting. Behind the exhibits it runs a Teacher Institute for secondary science teachers (multi-year training, coaching, classroom tools), so it is a good place to see how teaching is designed. Allow 3–4 hours.' },
+    { id: 'thetech', th: 'edu', area: 'valley', ico: '🤖', ko: '더 테크 인터랙티브', en: 'The Tech Interactive', loc: '산호세 다운타운', locEn: 'Downtown San Jose',
+      img: 'b/bc/The_Tech_Museum_of_Innovation_in_Downtown_San_Jose.jpg', ll: [37.33144, -121.89073], drive: [23, 26.0],
+      site: ['https://www.thetech.org/', '공식 사이트'],
+      tags: [['edu', '🤖 AI 리터러시 전시'], ['ok', '주말 운영'], ['warn', '월·화 휴관'], ['info', '숙소에서 약 23분']],
+      ko_cap: '실리콘밸리 대표 과학·기술 교육관이에요. ‘AI Sandbox’ 갤러리의 ‘Dream Garden’은 몸짓과 아이디어를 AI가 실시간으로 바꿔 주는 체험형 전시로, AI를 쉽게 이해시키는 방법을 볼 수 있어요. 미국 ‘AI 리터러시의 날’ 행사도 여기서 크게 열렸어요.',
+      en_cap: 'Silicon Valley’s flagship science and tech learning center. Dream Garden in its AI Sandbox gallery turns your movements and ideas into a live AI-driven world, a good example of teaching AI literacy. It also hosted a major National AI Literacy Day event.' },
+    { id: 'lawrence', th: 'edu', area: 'east', ico: '🧪', ko: '로렌스 과학관 (UC 버클리)', en: 'Lawrence Hall of Science', loc: '버클리 언덕 · UC 버클리', locEn: 'Berkeley Hills · UC Berkeley',
+      img: '4/4a/LawrenceHallofScience2007_crop.jpg', ll: [37.88029, -122.24646], drive: [47, 51.6],
+      site: ['https://lawrencehallofscience.org/', '공식 사이트'],
+      tags: [['edu', '🎓 대학이 운영하는 공공 과학관'], ['ok', '수~일 10:00–17:00'], ['warn', '1/4–1/8 휴관(방문일은 무관)'], ['info', '입장료 $27']],
+      ko_cap: 'UC 버클리가 운영하는 공공 과학관이에요. 대학 연구자들이 유초중고 과학 교육과정을 만들어 학교에 보급하고, 아이들이 AI를 어떻게 이해하는지 연구하는 전시(‘Virtually Human’)도 있어요. 언덕 위라 베이 전망도 좋아요.',
+      en_cap: 'UC Berkeley’s public science center. Its researchers design TK–12 science curricula used by school districts, and an exhibit studies how young learners make sense of AI. Great bay views from the hill.' },
+    { id: 'waymo', th: 'edu', area: 'sf', ico: '🚕', ko: '웨이모 로보택시 타 보기', en: 'Ride a Waymo robotaxi', loc: '샌프란시스코 · 반도 · 남부 일부', locEn: 'San Francisco, Peninsula, parts of South Bay',
+      img: '7/75/Waymo_Jaguar_I-Pace_in_San_Francisco_2023_dllu.jpg', ll: [37.78797, -122.40750], drive: [50, 59.5],
+      site: ['https://waymo.com/', '공식 사이트'],
+      tags: [['edu', '🤖 운전자 없는 AI 체험'], ['warn', '한국 앱스토어에 없을 수 있어요'], ['ok', 'SF 시내는 누구나 이용'], ['info', '아마존 Zoox도 대기자 신청 가능']],
+      ko_cap: '운전석이 비어 있는 자율주행 택시예요. 샌프란시스코에서는 앱만 받으면 누구나 부를 수 있고, 반도와 마운틴뷰·서니베일·산호세 일부까지 다녀요. 앱 다운로드 국가가 제한돼 있어 출국 전에 설치가 되는지 꼭 확인해 주세요. 자유일 시내 이동을 이걸로 해 보면 AI를 가장 실감 나게 경험할 수 있어요.',
+      en_cap: 'A driverless taxi. In San Francisco anyone can hail one with the app, and service reaches the Peninsula and parts of the South Bay. App availability varies by country, so check that it installs before departure.' },
+    { id: 'metalab', th: 'edu', area: 'sf', ico: '🕶️', ko: '메타 랩 (AI 안경 체험 매장)', en: 'Meta Lab Burlingame', loc: '벌링게임 · SFO 공항 근처', locEn: 'Burlingame · near SFO',
+      img: '8/85/Meta_Quest_3_-_3.jpg', ll: [37.59104, -122.33637], drive: [35, 45.2],
+      site: ['https://www.meta.com/meta-lab/burlingame/', '매장 안내'],
+      tags: [['edu', '🤖 AI 안경·VR 시연'], ['ok', '토 10–18 · 일 11–18'], ['warn', '화면형 AI 안경은 시연 예약'], ['info', '입장 무료']],
+      ko_cap: '메타가 직접 운영하는 매장으로, AI 안경(레이밴·오클리 메타)과 VR 헤드셋을 직접 써 볼 수 있어요. 렌즈 안에 화면이 뜨는 ‘Meta Ray-Ban Display’는 시연 예약을 하면 손짓으로 조작해 볼 수 있어요. 공항 근처라 귀국일 동선에도 끼워 넣기 좋아요.',
+      en_cap: 'Meta’s own store where you can try AI glasses (Ray-Ban and Oakley Meta) and VR headsets. Book a demo to try the in-lens display glasses controlled by hand gestures. Close to SFO.' },
+    { id: 'usf', th: 'edu', area: 'sf', ico: '📊', ko: '샌프란시스코대 · 데이터 인스티튜트', en: 'USF · Data Institute', loc: '샌프란시스코 · 본교와 다운타운 캠퍼스', locEn: 'San Francisco · main and downtown campuses',
+      img: 'e/e7/Saint_Ignatius_Church,_University_of_San_Francisco,_left_side_view.jpg', ll: [37.77610, -122.45046], drive: [57, 64.7],
+      site: ['https://www.usfca.edu/data-institute', '데이터 인스티튜트'],
+      tags: [['edu', '🎓 데이터·AI 교육 허브'], ['warn', '인스티튜트는 평일 9–17만 운영'], ['ok', '주말엔 본교 캠퍼스 산책'], ['info', '팀 제안 기관']],
+      ko_cap: '사전 회의에서 추천이 나온 곳이에요. 데이터 인스티튜트는 2016년에 문을 연 데이터 과학·AI 교육·연구 허브로, 다운타운 캠퍼스(101 Howard St)에서 학위·재직자 과정과 AI·데이터 윤리 센터를 운영해요. 평일에만 열어서 주말에는 본교 캠퍼스(성 이그나티우스 성당)를 둘러보는 정도가 현실적이에요.',
+      en_cap: 'Suggested in our pre-trip meeting. The Data Institute, founded in 2016, is a hub for data science and AI degrees, professional courses and an AI and data ethics center at the downtown campus (101 Howard St). It is open weekdays only, so on weekends a walk around the main campus is the realistic option.' },
+    { id: 'kinglib', th: 'edu', area: 'valley', ico: '📚', ko: '킹 도서관 (대학+시립 통합)', en: 'Dr. Martin Luther King Jr. Library', loc: '산호세 주립대 캠퍼스', locEn: 'San José State University campus',
+      img: 'b/ba/Kinglibrary.jpg', ll: [37.33545, -121.88496], drive: [23, 25.1],
+      site: ['https://library.sjsu.edu/', '도서관 안내'],
+      tags: [['edu', '🎓 대학·시립 도서관 통합 모델'], ['warn', '1/26 SJSU 투어 때 함께 요청해 볼 만'], ['info', '8층 건물'], ['info', '테크 인터랙티브와 가까워요']],
+      ko_cap: '산호세 주립대 도서관과 산호세 시립 중앙도서관을 하나로 합친 곳이에요. 대학 도서관과 공공도서관의 서비스·장서를 통합한 미국 최초 사례로, 시 도서관장과 대학 도서관장이 함께 운영해요. 대학과 지역이 시설을 함께 쓰는 방식을 볼 수 있어요.',
+      en_cap: 'The joint library of San José State University and the City of San José, the first in the US to merge a major university library with a public library system. It is co-managed by the city librarian and the university library dean.' },
+    { id: 'hpgarage', th: 'edu', area: 'valley', ico: '🏚️', ko: 'HP 차고 (실리콘밸리 탄생지)', en: 'HP Garage', loc: '팰로앨토 · 주택가', locEn: 'Palo Alto · residential street',
+      img: '8/80/HP_Garage.jpg', ll: [37.44307, -122.15481], drive: [28, 26.4],
+      tags: [['edu', '💡 창업 문화의 출발점'], ['warn', '내부 관람 불가 · 길에서만'], ['ok', '무료 · 10분이면 충분'], ['info', '조용한 주택가예요']],
+      ko_cap: '1939년 휴렛과 패커드가 HP를 창업한 차고로, ‘실리콘밸리의 탄생지’로 불려요. 스탠퍼드가 졸업생 창업을 장려하던 흐름에서 시작된 곳이라 대학과 산업이 이어진 역사를 볼 수 있어요. 내부는 공개하지 않고, 인도와 진입로에서만 보고 사진을 찍을 수 있어요.',
+      en_cap: 'The 1939 garage where Hewlett and Packard founded HP, known as the birthplace of Silicon Valley. It is not open for tours; view and photograph it from the sidewalk and driveway, and respect the neighbors.' },
+    { id: 'cerebral', th: 'edu', area: 'sf', ico: '🧠', ko: '‘세레브럴 밸리’ · AI 커뮤니티 행사', en: '“Cerebral Valley” · AI meetups', loc: '샌프란시스코 헤이즈밸리 · 미드마켓', locEn: 'Hayes Valley · Mid-Market, SF',
+      img: 'c/cc/Hayes_and_Octavia_-_panoramio.jpg', ll: [37.7764, -122.4262], drive: [51, 61.7],
+      site: ['https://lu.ma/sf', 'SF 행사 찾기(Luma)'],
+      tags: [['edu', '🤖 AI 스타트업·해커하우스 동네'], ['warn', '행사는 날짜별로 미리 검색'], ['info', 'Frontier Tower 공개 행사'], ['info', '페인티드 레이디스와 가까워요']],
+      ko_cap: '헤이즈밸리 일대는 생성형 AI 스타트업과 ‘해커하우스’가 모여 ‘세레브럴 밸리’라는 별명이 붙었어요. 근처 마켓 스트리트의 Frontier Tower는 AI·로보틱스 등 16개 층으로 된 기술 커뮤니티 건물로, 공개 행사와 오픈하우스를 자주 열어요. 자유일 날짜로 행사를 검색해 한두 개 들어가 보면 현장 분위기를 가장 생생하게 느낄 수 있어요.',
+      en_cap: 'Hayes Valley earned the nickname Cerebral Valley for its cluster of generative AI startups and hacker houses. Nearby, Frontier Tower is a 16-floor tech community building that often hosts public events and open houses. Search events for our free days.' },
+    { id: 'scu', th: 'edu', area: 'valley', ico: '⚖️', ko: '산타클라라대 · 마쿨라 응용윤리센터', en: 'Santa Clara University · Markkula Center', loc: '산타클라라', locEn: 'Santa Clara',
+      img: 'c/c5/Mission_Santa_Clara.jpg', ll: [37.34934, -121.94142], drive: [22, 25.6],
+      site: ['https://www.scu.edu/ethics/', '마쿨라 센터'],
+      tags: [['edu', '⚖️ AI 윤리 연구'], ['ok', '캠퍼스 산책 가능'], ['info', '숙소에서 약 22분'], ['info', '캠퍼스 안 미션 성당']],
+      ko_cap: '1986년부터 응용윤리를 다뤄 온 마쿨라 센터가 있는 대학이에요. 최근에는 ‘AI가 선한 힘이 되도록’을 주제로 AI 윤리 강연과 자료를 많이 내고 있어서, 대학에서 AI를 쓸 때의 기준과 위험 관리에 참고가 돼요. 캠퍼스 중앙의 미션 산타클라라 성당도 볼거리예요.',
+      en_cap: 'Home to the Markkula Center for Applied Ethics, a leader in applied ethics since 1986 that now publishes widely on AI ethics. Useful for thinking about AI guidelines and risk on campus. The historic Mission Santa Clara sits at the heart of campus.' }
   ];
   const BYID = Object.fromEntries(PLACES.map(p => [p.id, p]));
   const imgUrl = (p) => { const [d1, d2, ...r] = p.img.split('/'); const n = encodeURI(r.join('/')); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${d1}/${d2}/${n}/960px-${n}`; };
@@ -165,7 +226,7 @@
   function paintAll() { PLACES.forEach(p => paintPost(p.id)); paintRank(); }
 
   function renderFeed() {
-    let list = PLACES.filter(p => area === 'all' || p.area === area);
+    let list = PLACES.filter(p => area === 'all' || (area === 'edu' ? p.th === 'edu' : p.area === area));
     const order = ranked().map(x => x.p.id);
     if (sort === 'likes') list = list.slice().sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     $('#pFeed').innerHTML = list.map((p, i) => postHtml(p, order.indexOf(p.id) + 1)).join('') || '<p class="muted center">이 분류에는 아직 없어요</p>';
@@ -215,7 +276,7 @@
         <header class="feed-top">
           <div class="brand-kicker">KMU AHEAD 2027 · 현지 방문 리스트</div>
           <h1>가보고 싶은 곳 <span>Places we might visit</span></h1>
-          <p class="feed-sub">현지 자유 일정에 갈 만한 곳을 모았어요. 마음에 드는 곳에 <b>♥</b>를 누르고 댓글을 남겨 주세요. 나중에 <b>♥ 많은 순</b>으로 정해서 가요!<br>
+          <p class="feed-sub">현지 자유 일정에 갈 만한 곳 20곳을 모았어요. <b>🎓 교육·AI</b>를 누르면 연수 주제와 맞는 곳만 볼 수 있어요. 마음에 드는 곳에 <b>♥</b>를 누르고 댓글을 남겨 주세요. 나중에 <b>♥ 많은 순</b>으로 정해서 가요!<br>
             <span>자유 일정은 1/23(토) · 1/24(일) 이틀이에요. 여행사 일정표상 이 이틀은 전용차량 없는 자체활동이에요.</span></p>
           <div class="feed-meta">
             <div class="live"><i></i><b id="pLive">불러오는 중 · Loading</b></div>
@@ -224,7 +285,7 @@
         </header>
         <div class="feed-bar">
           <div class="seg" id="pSort" role="tablist"><button data-s="base" class="on">기본순</button><button data-s="likes">♥ 많은 순</button></div>
-          <div class="chips" id="pArea"><button data-a="all" class="on">전체</button>${Object.entries(AREAS).map(([k, v]) => `<button data-a="${k}">${v.ko}</button>`).join('')}</div>
+          <div class="chips" id="pArea"><button data-a="all" class="on">전체</button><button data-a="edu">🎓 교육·AI</button>${Object.entries(AREAS).map(([k, v]) => `<button data-a="${k}">${v.ko}</button>`).join('')}</div>
         </div>
         <details class="rank" id="pRank" open><summary>🏆 ♥ 순위 <small>Top picks</small></summary><ol></ol></details>
         <div id="pFeed"></div>

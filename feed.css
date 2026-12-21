@@ -311,3 +311,9 @@ body.mode-places .rail,body.mode-packing .rail{background:rgba(10,16,30,.97);-we
   .ctag{top:-30px;right:2%;transform:rotate(4deg) scale(.82);transform-origin:top right}
   .ctag::before{display:none}
 }
+
+/* 교육·AI 태그와 이스트베이 아바타 */
+.tg-edu{background:rgba(167,139,250,.16);color:#d4c6ff;border-color:rgba(167,139,250,.4)}
+.av-east{background:linear-gradient(135deg,#f6b73c,#d9822b)}
+#pArea button[data-a="edu"]{border-color:rgba(167,139,250,.55);color:#d4c6ff}
+#pArea button[data-a="edu"].on{background:#a78bfa;border-color:#a78bfa;color:#1d1240}
