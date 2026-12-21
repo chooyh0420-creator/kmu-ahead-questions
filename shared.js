@@ -19,8 +19,9 @@
   const setName = (n) => { name = cleanName(n); store.set('qa_name', name); listeners.forEach(f => f(name)); };
   const onName = (f) => listeners.push(f);
 
-  /* ── 시트 읽기 · read a tab (JSONP). 탭이 아직 없으면 빈 목록 ── */
-  function read(sheet, sheetId) {
+  /* ── 시트 읽기 · read a tab (JSONP). 탭이 아직 없으면 빈 목록 ──
+     구글은 없는 탭 이름을 주면 첫 번째 탭을 대신 돌려줘요 → head(첫 칸 제목)로 맞는 탭인지 확인 */
+  function read(sheet, sheetId, head) {
     return new Promise((resolve) => {
       const cb = '__q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const s = document.createElement('script');
@@ -28,6 +29,10 @@
       const t = setTimeout(() => done(null), 15000);
       window[cb] = (r) => {
         if (!r || r.status !== 'ok') return done([]);
+        if (head) {
+          const h = (((r.table.cols || [])[0] || {}).label || '').trim();
+          if (h !== head) return done([]);
+        }
         done((r.table.rows || []).map(x => (x.c || []).map(c => (c && c.v != null) ? String(c.v) : '')));
       };
       s.onerror = () => done(null);

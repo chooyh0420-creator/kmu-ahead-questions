@@ -45,7 +45,7 @@
     return true;
   }
   async function loadRep() {
-    const r = await S.read(S.TAB.rep);
+    const r = await S.read(S.TAB.rep, null, '키');
     if (r === null) return false;
     const next = {};
     r.forEach(x => { if (!x[0] || !x[1]) return; (next[x[0]] ||= {})[x[1]] = { text: x[2], name: x[3], time: x[4] }; });

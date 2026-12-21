@@ -33,7 +33,7 @@
   }
 
   async function refresh() {
-    const r = await S.read(S.TAB.photo);
+    const r = await S.read(S.TAB.photo, null, '파일ID');
     if (r === null) { $('#phLive').textContent = '연결이 잠시 불안정해요 · Retrying'; $('#phLive').parentElement.classList.add('err'); return; }
     $('#phLive').parentElement.classList.remove('err');
     rows = r.filter(x => x[0]).map(x => ({ id: x[0], album: x[1], name: x[2], caption: x[3], time: x[4], w: +x[5] || 0, h: +x[6] || 0, bytes: +x[7] || 0 }))
