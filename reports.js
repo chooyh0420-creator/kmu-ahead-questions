@@ -160,6 +160,77 @@
           : (m && m.field_q ? '현장에서 물어볼 것: ' + trim(m.field_q, 160) : '현장에서 들은 답변, 직책·숫자·사례 위주로 적어요'), 3)}
       </article>`;
   }
+  /* ── 현장질문 모아 보기 ──
+     인터넷에서 답을 못 찾은 부분(④현장질문)과 내 사전 정리 속 '확인 안 된 부분'만 골라 번호순으로 정리해요 */
+  const fqShown = new Set();
+  const FQ_HEAD = /(확인\s*(?:안|못)|미확인|모르는|현장에서|물어볼|궁금|남은\s*공백|확인할)/;
+  function memoAsks(text) {
+    const out = []; let on = false;
+    String(text || '').replace(/\r/g, '').split('\n').forEach(ln => {
+      const t = ln.trim(); if (!t) return;
+      const isItem = /^[-–·•*]\s*/.test(t), body = t.replace(/^[-–·•*]\s*/, '');
+      if (!isItem) { on = FQ_HEAD.test(t) && t.length <= 40; if (!on && /\?$/.test(t)) out.push(t); return; }
+      if (on || /\?$/.test(body)) out.push(body);
+    });
+    return out;
+  }
+  const splitAsk = (s) => String(s || '').replace(/\s*(?=[①-⑩])/g, '\n').replace(/\s*(?=\[[^\]\n]{1,30}\]\s)/g, '\n')
+    .replace(/([?？])\s+(?=\S)/g, '$1\n').split('\n').map(x => x.trim()).filter(Boolean);
+  function fieldQs(key) {
+    const isMod = key.startsWith('M:');
+    const qs = isMod ? Q.orig.filter(x => x.field === key.slice(2)) : qsOf(key);
+    const by = new Map(); let solved = 0;
+    qs.forEach(x => {
+      const m = Q.merged[x.mno] || null;
+      const mine = memoAsks(qtext(x.name, x.id));
+      let lines = [];
+      if (m && m.field_q && m.field_q.trim()) lines = splitAsk(m.field_q);
+      else if (!m || !webDone(m.verdict)) lines = [x.q];           // 사전조사가 없거나 답을 못 찾은 질문은 원래 질문 그대로
+      if (!lines.length && !mine.length) { solved++; return; }
+      const k = x.mno || x.id;
+      if (!by.has(k)) by.set(k, { mno: x.mno, org: x.org, prio: x.prio, nos: [], names: [], q: x.q, lines, mine: [] });
+      const it = by.get(k);
+      it.nos.push(x.extra ? '추가' : '#' + x.no); if (!it.names.includes(x.name)) it.names.push(x.name);
+      mine.forEach(s => { if (!it.mine.includes(s)) it.mine.push(s); });
+    });
+    const items = [...by.values()].sort((a, b) => orgRank(a.org) - orgRank(b.org) || (parseInt(a.nos[0].slice(1)) || 999) - (parseInt(b.nos[0].slice(1)) || 999));
+    return { items, solved, total: qs.length, isMod };
+  }
+  function fqPanel(key) {
+    const { items, solved, total, isMod } = fieldQs(key);
+    if (!items.length) return `<div class="rp-fq"><p class="rp-hint">현장에서 물어볼 질문이 없어요. 모두 사전조사로 답을 찾았어요 🎉</p></div>`;
+    const groups = groupBy(items, 'org'); let n = 0;
+    return `
+      <details class="rp-fq">
+        <summary><b>🎤 현장에서 꼭 물어볼 질문 ${items.length}개</b><span>전체 ${total}개 중 · 사전조사로 해결 ${solved}개 제외</span><i>펼치기</i></summary>
+        <div class="rp-fq-act"><button type="button" data-fqcopy="${esc(key)}">📋 목록 복사</button><button type="button" data-fqclose="${esc(key)}">✕ 닫기</button></div>
+        ${Object.keys(groups).sort((a, b) => orgRank(a) - orgRank(b)).map(org => `
+          <div class="rp-fq-org">🏛️ ${esc(org)}</div>
+          ${groups[org].map(it => `
+            <div class="rp-fq-it">
+              <div class="rp-fq-no"><b>${++n}</b><span>${esc(it.nos.join('·'))}</span>${it.mno ? `<span>${esc(it.mno)}</span>` : ''}${it.prio ? `<span>${esc(it.prio)}</span>` : ''}${isMod ? `<span>${esc(it.names.join('·'))}</span>` : ''}</div>
+              <p class="rp-fq-orig">${esc(trim(it.q, 90))}</p>
+              <ul>${it.lines.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+              ${it.mine.length ? `<p class="rp-fq-mine">📌 내 사전 정리에서 확인 안 된 부분</p><ul class="mine">${it.mine.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+            </div>`).join('')}`).join('')}
+      </details>`;
+  }
+  function fqText(key) {
+    const { items, isMod } = fieldQs(key); let n = 0;
+    const groups = groupBy(items, 'org');
+    return `[현장질문] ${isMod ? key.slice(2) + ' 모듈' : key} · ${items.length}개\n` + Object.keys(groups).sort((a, b) => orgRank(a) - orgRank(b)).map(org =>
+      `\n■ ${org}\n` + groups[org].map(it => `${++n}. ${it.nos.join('·')}${it.mno ? ' (' + it.mno + ')' : ''}${isMod ? ' ' + it.names.join('·') : ''}\n` +
+        it.lines.map(s => `   - ${s}`).join('\n') + (it.mine.length ? '\n   [확인 안 된 부분]\n' + it.mine.map(s => `   - ${s}`).join('\n') : '')).join('\n')).join('\n') + '\n';
+  }
+  function showFq(key) {
+    fqShown.add(key);
+    const box = $('#rpFq'); box.innerHTML = fqPanel(key);
+    const sc = $('#reports'); try { sc.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sc.scrollTop = 0; }
+    window.scrollTo && window.scrollTo(0, 0);
+    const { items } = fieldQs(key);
+    S.toast(items.length ? `현장질문 ${items.length}개를 정리했어요. 「펼치기」를 눌러 보세요 🎤` : '현장에서 물어볼 질문이 없어요');
+  }
+
   function renderPerson(key) {
     const m = meta(key), qs = qsOf(key);
     const byOrg = {}; qs.forEach(x => { (byOrg[x.org] ||= []).push(x); });
@@ -170,8 +241,10 @@
         <button class="lnk rp-back" data-back>‹ 목록</button>
         <div class="rp-who"><b>${esc(key)}</b> 의 보고서 노트 <small>${esc(m.dept || (qs[0] || {}).dept || '')}</small></div>
         <span id="rpSave" class="rp-save"></span>
+        <button type="button" class="rp-fqbtn" data-fq="${esc(key)}">🎤 현장질문</button>
         <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
       </div>
+      <div id="rpFq" class="rp-fqwrap">${fqShown.has(key) ? fqPanel(key) : ''}</div>
       <div class="rp-progress"><i style="width:${p.pct}%"></i><span>질문 ${p.filled}/${p.qs} 작성 · 정리 ${p.sums}/${SUMS.length}</span></div>
       <nav class="rp-toc">${['기본 정보', ...orgs, '정리'].map((o, i) => `<a href="#" data-jump="${i}">${esc(o)}${byOrg[o] ? ` <small>${byOrg[o].length}</small>` : ''}</a>`).join('')}</nav>
       <section class="rp-sec" data-sec="0">
@@ -206,8 +279,10 @@
         <button class="lnk rp-back" data-back>‹ 목록</button>
         <div class="rp-who"><b>${esc(mod)} 모듈</b> 공동 노트 <small>참여: ${mem.length ? mem.map(esc).join(', ') : '아직 없음 (개인 보고서에서 모듈을 골라 주세요)'}</small></div>
         <span id="rpSave" class="rp-save"></span>
+        <button type="button" class="rp-fqbtn" data-fq="${esc(key)}">🎤 현장질문</button>
         <button class="btn-main" data-preview="${esc(key)}">📄 보고서로 보기</button>
       </div>
+      <div id="rpFq" class="rp-fqwrap">${fqShown.has(key) ? fqPanel(key) : ''}</div>
       <p class="rp-hint">아래 개요·시사점·적용 방안은 모듈 구성원이 함께 쓰는 칸이에요. 기관별 질문과 각자의 정리(${answered}/${qs.length})은 각자의 개인 노트에서 자동으로 모여요.</p>
       <section class="rp-sec">
         <h3>공동 정리</h3>
@@ -509,6 +584,13 @@
       if (t.closest('[data-dl]')) return downloadDoc();
       if (t.closest('[data-copy]')) return copyDoc();
       if (t.closest('[data-copytxt]')) return copyText();
+      const fqb = t.closest('[data-fq]'); if (fqb) return showFq(fqb.dataset.fq);
+      const fqc = t.closest('[data-fqclose]'); if (fqc) { fqShown.delete(fqc.dataset.fqclose); $('#rpFq').innerHTML = ''; return; }
+      const fqp = t.closest('[data-fqcopy]'); if (fqp) {
+        const txt = fqText(fqp.dataset.fqcopy);
+        try { await navigator.clipboard.writeText(txt); } catch (e2) { if (!fallbackCopy(txt, false)) return S.toast('복사하지 못했어요'); }
+        return S.toast('현장질문 목록을 복사했어요 📋');
+      }
       const jp = t.closest('[data-jump]'); if (jp) { e.preventDefault(); const s = root.querySelector(`.rp-sec[data-sec="${jp.dataset.jump}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const mt = t.closest('[data-modtoggle]'); if (mt) {
         const key = view.key, m = meta(key), mod = mt.dataset.modtoggle;
