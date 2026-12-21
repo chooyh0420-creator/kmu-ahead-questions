@@ -498,3 +498,4 @@ body.mode-places .rail,body.mode-packing .rail,body.mode-photos .rail,body.mode-
   .rp-docwrap.hwp .rp-doc{padding:26px 18px;margin:12px 8px 40px}
 }
 @media print{.rp-dochint{display:none}}
+.rp-f>span small{font-weight:500;color:#8ea3c4;margin-left:6px;font-size:11.5px}

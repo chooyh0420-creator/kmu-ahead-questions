@@ -59,12 +59,14 @@
   const people = () => Object.keys(rep).filter(k => !k.startsWith('M:') && rep[k].meta).sort((a, b) => S.NAMES.indexOf(a) - S.NAMES.indexOf(b));
   // 질문마다 한 칸(memo). 예전 두 칸(ans·note)에 쓴 글이 있으면 memo가 비었을 때 대신 보여 줘요
   const legacy = (key, id) => [val(key, `${id}:ans`), val(key, `${id}:note`)].filter(t => t && t.trim()).join('\n\n');
-  const qtext = (key, id) => { const m = val(key, `${id}:memo`); return m && m.trim() ? m : legacy(key, id); };
+  const qtext = (key, id) => { const m = val(key, `${id}:memo`); return m && m.trim() ? m : legacy(key, id); };   // 사전 정리
+  const ftext = (key, id) => val(key, `${id}:field`);                                                                  // 현장 정리
+  const anyText = (key, id) => (qtext(key, id) + ftext(key, id)).trim();
   const qsOf = (name) => (Q ? Q.orig.filter(x => x.name === name) : []);
   const lastTime = (key) => Object.values(rep[key] || {}).map(v => v.time).sort().pop() || '';
 
   function progress(key) {
-    const qs = qsOf(key); const filled = qs.filter(x => qtext(key, x.id).trim()).length;
+    const qs = qsOf(key); const filled = qs.filter(x => anyText(key, x.id)).length;
     const sums = SUMS.filter(s => val(key, s[0]).trim()).length;
     return { qs: qs.length, filled, sums, pct: Math.round((filled + sums) / Math.max(1, qs.length + SUMS.length) * 100) };
   }
@@ -152,9 +154,10 @@
           ${m.web ? `<div class="rp-web"><b>인터넷에서 찾은 내용</b><p>${esc(m.web)}</p>${m.src ? `<small>출처: ${esc(m.src)}</small>` : ''}</div>` : ''}
           ${m.field_q ? `<div class="rp-fq"><b>현장에서 물어볼 질문</b><p>${esc(m.field_q)}</p></div>` : ''}
         </details>` : ''}
-        ${field(key, `${x.id}:memo`, '📝 내 정리', m && webDone(m.verdict)
-          ? '인터넷에서 이미 확인된 질문이에요. 사전조사 내용 중 기억할 점, 우리 대학에 적용할 점 등을 자유롭게 적어요'
-          : '현장에서 들은 답변, 느낀 점, 우리 대학 적용 아이디어까지 한 칸에 자유롭게 적어요', 4, legacy(key, x.id))}
+        ${field(key, `${x.id}:memo`, '📚 사전 정리 <small>출국 전 · 인터넷에서 찾은 것</small>', '인터넷·자료에서 찾은 내용을 정리해요. 첫 줄에 한 문장 요약, 아래에 소제목과 - 항목으로 적으면 보고서로 깔끔하게 나와요', 4, legacy(key, x.id))}
+        ${field(key, `${x.id}:field`, '🎤 현장 정리 <small>방문해서 실제로 듣고 본 것</small>', m && webDone(m.verdict)
+          ? '사전 정리로 답이 된 질문이에요. 현장에서 추가로 확인하거나 달라진 점이 있으면 적어요'
+          : (m && m.field_q ? '현장에서 물어볼 것: ' + trim(m.field_q, 160) : '현장에서 들은 답변, 직책·숫자·사례 위주로 적어요'), 3)}
       </article>`;
   }
   function renderPerson(key) {
@@ -181,7 +184,7 @@
       <section class="rp-sec" data-sec="${i + 1}">
         <h3>${esc(o)} <small>질문 ${byOrg[o].length}개</small></h3>
         ${byOrg[o].map(x => qCard(key, x)).join('')}
-        ${field(key, `org:${o}`, '👀 그 밖에 보고 들은 것', '질문 외에 인상 깊었던 시설·제도·대화 내용', 3)}
+        ${field(key, `org:${o}`, '👀 그 밖에 현장에서 보고 들은 것 <small>질문 외</small>', '질문 외에 인상 깊었던 시설·제도·대화 내용', 2)}
       </section>`).join('')}
       ${!qs.length ? `<section class="rp-sec"><h3>기관별 메모</h3><p class="rp-hint">사전질문지에 이 이름으로 쓴 질문이 없어요. 아래 칸에 기관별로 자유롭게 적어 주세요.</p>${['Stanford', 'UC Berkeley', 'Minerva', 'OpenAI', 'Google'].map(o => field(key, `org:${o}`, '🏛️ ' + o, '보고 들은 것, 시사점', 3)).join('')}</section>` : ''}
       <section class="rp-sec" data-sec="${orgs.length + 1}">
@@ -197,7 +200,7 @@
     const key = 'M:' + mod;
     const qs = Q ? Q.orig.filter(x => x.field === mod) : [];
     const mem = people().filter(k => (meta(k).modules || []).includes(mod));
-    const answered = qs.filter(x => qtext(x.name, x.id).trim()).length;
+    const answered = qs.filter(x => anyText(x.name, x.id)).length;
     $('#rpBody').innerHTML = `
       <div class="rp-head">
         <button class="lnk rp-back" data-back>‹ 목록</button>
@@ -217,7 +220,7 @@
       <section class="rp-sec">
         <h3>자동으로 모이는 내용 <small>미리보기</small></h3>
         ${qs.length ? Object.entries(groupBy(qs, 'org')).sort((a, b) => orgRank(a[0]) - orgRank(b[0])).map(([o, xs]) => `
-          <div class="rp-agg"><b>${esc(o)}</b>${xs.map(x => `<p><span>${esc(x.name)}</span> ${esc(trim(x.q, 70))} ${qtext(x.name, x.id).trim() ? '<i class="vd ok">작성함</i>' : '<i class="vd">작성 전</i>'}</p>`).join('')}</div>`).join('') : '<p class="rp-hint">이 분야로 분류된 질문이 없어요.</p>'}
+          <div class="rp-agg"><b>${esc(o)}</b>${xs.map(x => `<p><span>${esc(x.name)}</span> ${esc(trim(x.q, 70))} ${anyText(x.name, x.id) ? '<i class="vd ok">작성함</i>' : '<i class="vd">작성 전</i>'}</p>`).join('')}</div>`).join('') : '<p class="rp-hint">이 분야로 분류된 질문이 없어요.</p>'}
       </section>`;
   }
   const groupBy = (xs, k) => xs.reduce((a, x) => ((a[x[k]] ||= []).push(x), a), {});
@@ -233,7 +236,7 @@
     const extraOrgs = Object.keys(rep[key] || {}).filter(i => i.startsWith('org:')).map(i => i.slice(4)).filter(o => !byOrg[o]);
     let n = 0;
     const orgHtml = orgs.concat(extraOrgs).map(o => {
-      const xs = (byOrg[o] || []).filter(x => !onlyFilled || qtext(key, x.id).trim());
+      const xs = (byOrg[o] || []).filter(x => !onlyFilled || anyText(key, x.id));
       const other = val(key, `org:${o}`);
       if (onlyFilled && !xs.length && !other.trim()) return '';
       n++;
@@ -241,7 +244,8 @@
         const mm = Q.merged[x.mno];
         return `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))}</h4>
           ${mm && mm.web ? `<p class="doc-lab">사전조사</p><p class="doc-pre">${para(trim(mm.web, 600))}</p>` : ''}
-          <p class="doc-lab">정리 내용</p>${block(qtext(key, x.id))}</div>`;
+          <p class="doc-lab">사전 정리</p>${block(qtext(key, x.id))}
+          <p class="doc-lab">현장 정리</p>${block(ftext(key, x.id))}</div>`;
       }).join('') + (other.trim() ? `<p class="doc-lab">기타 관찰</p>${block(other)}` : '');
     }).join('');
     return `
@@ -260,10 +264,11 @@
     const byOrg = groupBy(qs, 'org');
     let n = 0;
     const orgHtml = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b)).map(o => {
-      const xs = byOrg[o].filter(x => !onlyFilled || qtext(x.name, x.id).trim());
+      const xs = byOrg[o].filter(x => !onlyFilled || anyText(x.name, x.id));
       if (!xs.length) return ''; n++;
       return `<h3>${n}. ${esc(o)}</h3>` + xs.map((x, i) => `<div class="doc-q"><h4>${n}-${i + 1}. ${esc(trim(x.q, 140))} <span class="doc-by">(${esc(x.name)})</span></h4>
-        <p class="doc-lab">정리 내용</p>${block(qtext(x.name, x.id))}</div>`).join('');
+        <p class="doc-lab">사전 정리</p>${block(qtext(x.name, x.id))}
+        <p class="doc-lab">현장 정리</p>${block(ftext(x.name, x.id))}</div>`).join('');
     }).join('');
     const memIns = mem.filter(k => !onlyFilled || val(k, 'sum:insight').trim()).map(k => `<h4>${esc(k)} ${meta(k).title ? `— ${esc(meta(k).title)}` : ''}</h4>${block(val(k, 'sum:insight'))}`).join('');
     return `
@@ -281,8 +286,20 @@
   const outBtn = (key) => `<button type="button" class="rp-out" data-preview="${esc(key)}">📄 보고서 형태로 출력하기<small>적은 내용을 보고서 문체(□ ○ - · ~함/~임)로 다듬어 한글(HWP)에 바로 붙여 넣을 수 있게 만들어요</small></button>`;
   const P = window.QPOLISH;
   // 메모 → 블록 (base: 이 메모의 큰 항목 단계, 1=□ 2=○ 3=-)
-  const memoLis = (raw, base) => P.items(raw).map(it => ({ t: 'li', lv: Math.min(3, base + it.lv), s: it.s }));
+  const memoLis = (raw, base) => P.items(raw).map(it => ({ t: 'li', lv: Math.min(4, base + it.lv), s: it.s }));
   const TODO = { t: 'todo', s: '(작성 예정)' };
+  // 질문 하나 → ○ 사전조사 결과 / ○ 현장 확인 결과
+  function qBlocks(B, key, x, o, maxWeb) {
+    const pre = qtext(key, x.id), fld = ftext(key, x.id);
+    if (o.pre) {
+      let L = memoLis(pre, 3);
+      if (!L.length) { const mm = Q.merged[x.mno]; if (mm && mm.web) L = P.research(mm.web, maxWeb).map(s => ({ t: 'li', lv: 3, s })); }
+      if (L.length) { B.push({ t: 'li', lv: 2, s: '사전조사 결과' }); B.push(...L); }
+    }
+    const F = memoLis(fld, 3);
+    if (F.length) { B.push({ t: 'li', lv: 2, s: '현장 확인 결과' }); B.push(...F); }
+    else if (!o.pre || !pre.trim()) B.push({ t: 'todo', s: '(현장 확인 예정)', lv: 2 });
+  }
   function hwpPerson(key, o) {
     const m = meta(key), qs = qsOf(key), B = [];
     const byOrg = groupBy(qs, 'org');
@@ -295,19 +312,13 @@
     B.push({ t: 'h1', s: 'Ⅱ. 기관별 방문 결과' });
     let n = 0;
     orgs.concat(extraOrgs).forEach(org => {
-      const xs = (byOrg[org] || []).filter(x => !o.only || qtext(key, x.id).trim());
+      const xs = (byOrg[org] || []).filter(x => !o.only || anyText(key, x.id));
       const other = val(key, `org:${org}`);
       if (o.only && !xs.length && !other.trim()) return;
       B.push({ t: 'h2', s: `${++n}. ${org}` });
       xs.forEach(x => {
         B.push({ t: 'li', lv: 1, s: '질의: ' + P.question(x.q) });
-        const mm = Q.merged[x.mno];
-        if (o.pre && mm && mm.web) {
-          const r = P.research(mm.web);
-          if (r.length) { B.push({ t: 'li', lv: 2, s: '사전조사 결과' }); r.forEach(s => B.push({ t: 'li', lv: 3, s })); }
-        }
-        const L = memoLis(qtext(key, x.id), 2);
-        B.push(...(L.length ? L : [{ t: 'todo', s: '(작성 예정)', lv: 2 }]));
+        qBlocks(B, key, x, o, 3);
       });
       if (other.trim()) { B.push({ t: 'li', lv: 1, s: '기타 관찰 사항' }); B.push(...memoLis(other, 2)); }
     });
@@ -326,15 +337,12 @@
     B.push({ t: 'h1', s: 'Ⅱ. 기관별 주요 내용' });
     const byOrg = groupBy(qs, 'org'); let n = 0;
     Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b)).forEach(org => {
-      const xs = byOrg[org].filter(x => !o.only || qtext(x.name, x.id).trim());
+      const xs = byOrg[org].filter(x => !o.only || anyText(x.name, x.id));
       if (!xs.length) return;
       B.push({ t: 'h2', s: `${++n}. ${org}` });
       xs.forEach(x => {
         B.push({ t: 'li', lv: 1, s: `질의: ${P.question(x.q)} (${x.name})` });
-        const mm = Q.merged[x.mno];
-        if (o.pre && mm && mm.web) { const r = P.research(mm.web, 2); if (r.length) { B.push({ t: 'li', lv: 2, s: '사전조사 결과' }); r.forEach(s => B.push({ t: 'li', lv: 3, s })); } }
-        const L = memoLis(qtext(x.name, x.id), 2);
-        B.push(...(L.length ? L : [{ t: 'todo', s: '(작성 예정)', lv: 2 }]));
+        qBlocks(B, x.name, x, o, 2);
       });
     });
     if (!n) B.push(TODO);
@@ -350,7 +358,7 @@
   }
   // 한글에 붙였을 때도 모양이 살도록 글꼴·여백을 태그마다 직접 적어요
   const F_BODY = "font-family:'휴먼명조','HCR Batang','바탕',Batang,serif;", F_HEAD = "font-family:'HY헤드라인M','HYHeadLine-Medium','맑은 고딕','Malgun Gothic',sans-serif;";
-  const BUL = { 1: '□', 2: '○', 3: '-' }, IND = { 1: 0, 2: 15, 3: 30 }, PT = { 1: 15, 2: 15, 3: 14 };
+  const BUL = { 1: '□', 2: '○', 3: '-', 4: '·' }, IND = { 1: 0, 2: 15, 3: 30, 4: 45 }, PT = { 1: 15, 2: 15, 3: 14, 4: 14 };
   function hwpRender(B) {
     let html = '', text = '';
     for (const b of B) {
