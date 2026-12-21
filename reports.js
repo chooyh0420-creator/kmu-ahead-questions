@@ -187,6 +187,7 @@
       <section class="rp-sec" data-sec="${orgs.length + 1}">
         <h3>정리</h3>
         ${SUMS.slice(1).map(s => field(key, s[0], '✍️ ' + s[1], s[2], 5)).join('')}
+        ${outBtn(key)}
         <button class="lnk rp-del" data-delrep="${esc(key)}">이 보고서 노트 지우기</button>
       </section>`;
   }
@@ -211,6 +212,7 @@
         ${field(key, 'sum:insight', '✍️ Ⅲ. 종합 시사점', '구성원들의 시사점을 묶어 공통점을 정리해요', 5)}
         ${field(key, 'sum:apply', '✍️ Ⅳ. 우리 대학 적용 방안', '단기 / 중장기로 나눠 적어요', 5)}
         ${field(key, 'sum:plan', '✍️ Ⅴ. 향후 과제 및 제언', '예산·조직·협조가 필요한 것', 4)}
+        ${outBtn(key)}
       </section>
       <section class="rp-sec">
         <h3>자동으로 모이는 내용 <small>미리보기</small></h3>
@@ -275,11 +277,124 @@
       <h2>Ⅳ. 우리 대학 적용 방안</h2>${block(val(key, 'sum:apply'))}
       <h2>Ⅴ. 향후 과제 및 제언</h2>${block(val(key, 'sum:plan'))}`;
   }
-  let docKey = null;
+  /* ── 한글(HWP) 붙여넣기용 개조식 보고서 ── */
+  const outBtn = (key) => `<button type="button" class="rp-out" data-preview="${esc(key)}">📄 보고서 형태로 출력하기<small>적은 내용을 보고서 문체(□ ○ - · ~함/~임)로 다듬어 한글(HWP)에 바로 붙여 넣을 수 있게 만들어요</small></button>`;
+  const P = window.QPOLISH;
+  // 메모 → 블록 (base: 이 메모의 큰 항목 단계, 1=□ 2=○ 3=-)
+  const memoLis = (raw, base) => P.items(raw).map(it => ({ t: 'li', lv: Math.min(3, base + it.lv), s: it.s }));
+  const TODO = { t: 'todo', s: '(작성 예정)' };
+  function hwpPerson(key, o) {
+    const m = meta(key), qs = qsOf(key), B = [];
+    const byOrg = groupBy(qs, 'org');
+    const orgs = Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b));
+    const extraOrgs = Object.keys(rep[key] || {}).filter(i => i.startsWith('org:')).map(i => i.slice(4)).filter(x => !byOrg[x]);
+    B.push({ t: 'title', s: 'KMU AHEAD 2027 해외 벤치마킹 연수 개인 결과보고서' });
+    B.push({ t: 'info', rows: [['작 성 자', key, '소 속', m.dept || (qs[0] || {}).dept || ''], ['연구 주제', m.title || '', null], ['참여 모듈', (m.modules || []).join(', '), '연수 기간', '2027. 1. 19. ~ 1. 30.']] });
+    const sec = (title, raw) => { B.push({ t: 'h1', s: title }); const L = memoLis(raw, 1); B.push(...(L.length ? L : [TODO])); };
+    sec(SUMS[0][1], val(key, SUMS[0][0]));
+    B.push({ t: 'h1', s: 'Ⅱ. 기관별 방문 결과' });
+    let n = 0;
+    orgs.concat(extraOrgs).forEach(org => {
+      const xs = (byOrg[org] || []).filter(x => !o.only || qtext(key, x.id).trim());
+      const other = val(key, `org:${org}`);
+      if (o.only && !xs.length && !other.trim()) return;
+      B.push({ t: 'h2', s: `${++n}. ${org}` });
+      xs.forEach(x => {
+        B.push({ t: 'li', lv: 1, s: '질의: ' + P.question(x.q) });
+        const mm = Q.merged[x.mno];
+        if (o.pre && mm && mm.web) {
+          const r = P.research(mm.web);
+          if (r.length) { B.push({ t: 'li', lv: 2, s: '사전조사 결과' }); r.forEach(s => B.push({ t: 'li', lv: 3, s })); }
+        }
+        const L = memoLis(qtext(key, x.id), 2);
+        B.push(...(L.length ? L : [{ t: 'todo', s: '(작성 예정)', lv: 2 }]));
+      });
+      if (other.trim()) { B.push({ t: 'li', lv: 1, s: '기타 관찰 사항' }); B.push(...memoLis(other, 2)); }
+    });
+    if (!n) B.push(TODO);
+    SUMS.slice(1).forEach(s => sec(s[1], val(key, s[0])));
+    return B;
+  }
+  function hwpModule(mod, o) {
+    const key = 'M:' + mod, B = [];
+    const qs = Q.orig.filter(x => x.field === mod);
+    const mem = people().filter(k => (meta(k).modules || []).includes(mod));
+    B.push({ t: 'title', s: `KMU AHEAD 2027 해외 벤치마킹 연수 ${mod} 모듈 결과보고서` });
+    B.push({ t: 'info', rows: [['모 듈', mod, '연수 기간', '2027. 1. 19. ~ 1. 30.'], ['참 여 자', mem.join(', '), null]] });
+    const sec = (title, raw) => { B.push({ t: 'h1', s: title }); const L = memoLis(raw, 1); B.push(...(L.length ? L : [TODO])); };
+    sec('Ⅰ. 모듈 개요 및 목적', val(key, 'sum:intro'));
+    B.push({ t: 'h1', s: 'Ⅱ. 기관별 주요 내용' });
+    const byOrg = groupBy(qs, 'org'); let n = 0;
+    Object.keys(byOrg).sort((a, b) => orgRank(a) - orgRank(b)).forEach(org => {
+      const xs = byOrg[org].filter(x => !o.only || qtext(x.name, x.id).trim());
+      if (!xs.length) return;
+      B.push({ t: 'h2', s: `${++n}. ${org}` });
+      xs.forEach(x => {
+        B.push({ t: 'li', lv: 1, s: `질의: ${P.question(x.q)} (${x.name})` });
+        const mm = Q.merged[x.mno];
+        if (o.pre && mm && mm.web) { const r = P.research(mm.web, 2); if (r.length) { B.push({ t: 'li', lv: 2, s: '사전조사 결과' }); r.forEach(s => B.push({ t: 'li', lv: 3, s })); } }
+        const L = memoLis(qtext(x.name, x.id), 2);
+        B.push(...(L.length ? L : [{ t: 'todo', s: '(작성 예정)', lv: 2 }]));
+      });
+    });
+    if (!n) B.push(TODO);
+    sec('Ⅲ. 종합 시사점', val(key, 'sum:insight'));
+    const ins = mem.filter(k => val(k, 'sum:insight').trim());
+    if (ins.length) {
+      B.push({ t: 'li', lv: 1, s: '참여자별 시사점' });
+      ins.forEach(k => { B.push({ t: 'li', lv: 2, s: k + (meta(k).title ? ` (${meta(k).title})` : '') }); B.push(...memoLis(val(k, 'sum:insight'), 3)); });
+    }
+    sec('Ⅳ. 우리 대학 적용 방안', val(key, 'sum:apply'));
+    sec('Ⅴ. 향후 과제 및 제언', val(key, 'sum:plan'));
+    return B;
+  }
+  // 한글에 붙였을 때도 모양이 살도록 글꼴·여백을 태그마다 직접 적어요
+  const F_BODY = "font-family:'휴먼명조','HCR Batang','바탕',Batang,serif;", F_HEAD = "font-family:'HY헤드라인M','HYHeadLine-Medium','맑은 고딕','Malgun Gothic',sans-serif;";
+  const BUL = { 1: '□', 2: '○', 3: '-' }, IND = { 1: 0, 2: 15, 3: 30 }, PT = { 1: 15, 2: 15, 3: 14 };
+  function hwpRender(B) {
+    let html = '', text = '';
+    for (const b of B) {
+      if (b.t === 'title') {
+        html += `<p style="${F_HEAD}font-size:20pt;font-weight:bold;text-align:center;margin:0 0 16pt;line-height:140%">${esc(b.s)}</p>`;
+        text += b.s + '\n\n';
+      } else if (b.t === 'info') {
+        html += `<table style="border-collapse:collapse;width:100%;margin:0 0 14pt" border="1" cellspacing="0" cellpadding="5">` + b.rows.map(r => `<tr>` + (r[2] === null
+          ? `<td style="${F_BODY}font-size:12pt;font-weight:bold;background:#e8edf5;border:1px solid #777;width:16%;text-align:center">${esc(r[0])}</td><td colspan="3" style="${F_BODY}font-size:12pt;border:1px solid #777">${esc(r[1])}</td>`
+          : `<td style="${F_BODY}font-size:12pt;font-weight:bold;background:#e8edf5;border:1px solid #777;width:16%;text-align:center">${esc(r[0])}</td><td style="${F_BODY}font-size:12pt;border:1px solid #777;width:34%">${esc(r[1])}</td><td style="${F_BODY}font-size:12pt;font-weight:bold;background:#e8edf5;border:1px solid #777;width:16%;text-align:center">${esc(r[2])}</td><td style="${F_BODY}font-size:12pt;border:1px solid #777">${esc(r[3])}</td>`) + `</tr>`).join('') + `</table>`;
+        text += b.rows.map(r => r[2] === null ? `${r[0]} : ${r[1]}` : `${r[0]} : ${r[1]}    ${r[2]} : ${r[3]}`).join('\n') + '\n\n';
+      } else if (b.t === 'h1') {
+        html += `<p style="${F_HEAD}font-size:16pt;font-weight:bold;margin:18pt 0 6pt;line-height:150%">${esc(b.s)}</p>`;
+        text += b.s + '\n';
+      } else if (b.t === 'h2') {
+        html += `<p style="${F_HEAD}font-size:15pt;margin:12pt 0 4pt;line-height:150%">${esc(b.s)}</p>`;
+        text += ' ' + b.s + '\n';
+      } else if (b.t === 'li') {
+        const lv = b.lv, mark = BUL[lv];
+        html += `<p style="${F_BODY}font-size:${PT[lv]}pt;margin:0 0 3pt ${IND[lv] + 14}pt;text-indent:-14pt;line-height:160%;text-align:left">${mark} ${esc(b.s)}</p>`;
+        text += ' '.repeat(1 + (lv - 1) * 2) + mark + ' ' + b.s + '\n';
+      } else if (b.t === 'todo') {
+        const lv = b.lv || 1;
+        html += `<p style="${F_BODY}font-size:13pt;color:#999;margin:0 0 3pt ${IND[lv] + 14}pt;line-height:160%">${esc(b.s)}</p>`;
+        text += ' '.repeat(1 + (lv - 1) * 2) + b.s + '\n';
+      }
+    }
+    return { html, text: text.replace(/\n{3,}/g, '\n\n').trim() + '\n' };
+  }
+
+  let docKey = null, docOut = null;
   function openDoc(key) {
     docKey = key;
-    const only = $('#rpOnly').checked;
-    $('#rpDoc').innerHTML = key.startsWith('M:') ? docModule(key.slice(2), only) : docPerson(key, only);
+    const only = $('#rpOnly').checked, polish = $('#rpPolish').checked, pre = $('#rpPre').checked;
+    $('#rpPreLab').hidden = !polish;
+    $('#rpDocWrap').classList.toggle('hwp', polish);
+    if (polish) {
+      docOut = hwpRender(key.startsWith('M:') ? hwpModule(key.slice(2), { only, pre }) : hwpPerson(key, { only, pre }));
+      $('#rpDoc').innerHTML = docOut.html;
+    } else {
+      docOut = null;
+      $('#rpDoc').innerHTML = key.startsWith('M:') ? docModule(key.slice(2), only) : docPerson(key, only);
+    }
+    if (!$('#rpDocWrap').classList.contains('show')) $('#rpDocWrap').scrollTop = 0;
     $('#rpDocWrap').classList.add('show'); document.body.classList.add('rp-doc-open');
   }
   const closeDoc = () => { $('#rpDocWrap').classList.remove('show'); document.body.classList.remove('rp-doc-open'); docKey = null; };
@@ -293,10 +408,31 @@
     S.toast('워드 파일로 내려받았어요 📄');
   }
   async function copyDoc() {
-    const html = $('#rpDoc').innerHTML, text = $('#rpDoc').innerText;
-    try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([`<style>${DOC_CSS}</style>` + html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
-    catch (e) { try { await navigator.clipboard.writeText(text); } catch (e2) { return S.toast('복사하지 못했어요. 내용을 직접 선택해 복사해 주세요'); } }
-    S.toast('복사했어요! 한글·워드에 붙여 넣으세요 📋');
+    const html = $('#rpDoc').innerHTML, text = docOut ? docOut.text : $('#rpDoc').innerText;
+    const wrapped = docOut ? `<html><head><meta charset="utf-8"></head><body>${html}</body></html>` : `<style>${DOC_CSS}</style>` + html;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([wrapped], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
+    catch (e) { if (!fallbackCopy(html, true)) { try { await navigator.clipboard.writeText(text); } catch (e2) { return S.toast('복사하지 못했어요. 내용을 직접 선택해 복사해 주세요'); } } }
+    S.toast('복사했어요! 한글(HWP)에서 Ctrl+V 하세요 📋');
+  }
+  async function copyText() {
+    const text = docOut ? docOut.text : $('#rpDoc').innerText;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { if (!fallbackCopy(text, false)) return S.toast('복사하지 못했어요. 내용을 직접 선택해 복사해 주세요'); }
+    S.toast('글자만 복사했어요! 한글 서식에 맞춰 붙여 넣으세요 📝');
+  }
+  // 클립보드 권한이 막힌 브라우저용
+  function fallbackCopy(content, rich) {
+    const box = document.createElement(rich ? 'div' : 'textarea');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    if (rich) { box.contentEditable = 'true'; box.innerHTML = content; } else box.value = content;
+    document.body.appendChild(box);
+    let ok = false;
+    try {
+      if (rich) { const r = document.createRange(); r.selectNodeContents(box); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      else box.select();
+      ok = document.execCommand('copy');
+    } catch (e) {}
+    box.remove(); return ok;
   }
 
   /* ── 공통 렌더 ── */
@@ -335,12 +471,16 @@
       <div class="rp-docwrap" id="rpDocWrap">
         <div class="rp-docbar">
           <button class="lnk" data-closedoc>‹ 돌아가기</button>
-          <label class="rp-only"><input type="checkbox" id="rpOnly"> 작성한 것만</label>
+          <label class="rp-only"><input type="checkbox" id="rpPolish" checked> ✨ 보고서 문체로 다듬기</label>
+          <label class="rp-only" id="rpPreLab"><input type="checkbox" id="rpPre" checked> 사전조사 넣기</label>
+          <label class="rp-only"><input type="checkbox" id="rpOnly" checked> 작성한 것만</label>
           <span class="sp"></span>
-          <button type="button" data-copy>📋 복사</button>
-          <button type="button" data-dl>⬇ 워드(.doc)</button>
+          <button type="button" class="hot" data-copy>📋 한글에 붙여넣기용 복사</button>
+          <button type="button" data-copytxt>📝 글자만 복사</button>
+          <button type="button" data-dl>⬇ 파일(.doc)</button>
           <button type="button" data-print>🖨 인쇄 · PDF</button>
         </div>
+        <p class="rp-dochint">한글(HWP)을 열고 <b>Ctrl+V</b> 하면 □ ○ - 단계와 휴먼명조 글꼴이 그대로 붙어요. 모양이 어긋나면 「📝 글자만 복사」로 붙인 뒤 기관 양식에 맞춰 주세요. 다듬기는 말끝·군말만 바꾸는 자동 정리라 <b>꼭 한 번 읽어 보고</b> 고쳐 주세요. 원래 적은 글은 그대로 남아 있어요.</p>
         <article class="rp-doc" id="rpDoc"></article>
       </div>`;
     const paintMe = () => { const n = S.getName(); $('#rpMe').innerHTML = n ? `나 <b>${esc(n)}</b> <i>✎</i>` : '이름 정하기 <i>✎</i>'; };
@@ -360,6 +500,7 @@
       if (t.closest('[data-print]')) return window.print();
       if (t.closest('[data-dl]')) return downloadDoc();
       if (t.closest('[data-copy]')) return copyDoc();
+      if (t.closest('[data-copytxt]')) return copyText();
       const jp = t.closest('[data-jump]'); if (jp) { e.preventDefault(); const s = root.querySelector(`.rp-sec[data-sec="${jp.dataset.jump}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const mt = t.closest('[data-modtoggle]'); if (mt) {
         const key = view.key, m = meta(key), mod = mt.dataset.modtoggle;
@@ -374,6 +515,9 @@
     root.addEventListener('submit', (e) => {
       const f = e.target.closest('[data-newform]'); if (!f) return; e.preventDefault();
       const v = S.cleanName(f.querySelector('input').value); if (v) createFor(v);
+    });
+    root.addEventListener('change', (e) => {
+      if (e.target.closest('#rpPolish, #rpPre, #rpOnly') && docKey) openDoc(docKey);
     });
     root.addEventListener('input', (e) => {
       const t = e.target;

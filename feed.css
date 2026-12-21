@@ -477,8 +477,24 @@ body.mode-places .rail,body.mode-packing .rail,body.mode-photos .rail,body.mode-
   .rp-sec{padding:14px 12px}
   .rp-doc{padding:28px 20px;margin:12px 8px 40px;font-size:14px}
   .rp-docwrap{left:0;z-index:1600}
+  body.rp-doc-open .rail{display:none}
   .rp-tabs{width:100%}.rp-tabs button{flex:1;padding:9px 8px;font-size:13px}
 }
 
 .rp-editing .rp-col>.feed-top{display:none}
 .rp-editing .rp-head{margin-top:0}
+
+/* ── 보고서 형태로 출력 (한글 붙여넣기용) ── */
+.rp-out{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;margin:18px 0 6px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;font-size:17px;font-weight:800;box-shadow:0 10px 26px rgba(225,29,72,.28);transition:transform .15s}
+.rp-out:hover{transform:translateY(-1px)}
+.rp-out small{font-size:12px;font-weight:500;opacity:.9;line-height:1.45;text-align:center}
+.rp-docbar button.hot{background:#e11d48;color:#fff}
+.rp-dochint{max-width:794px;margin:12px auto 0;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.08);color:#dbe4f3;font-size:12.5px;line-height:1.6}
+.rp-dochint b{color:#fff}
+.rp-docwrap.hwp .rp-doc{padding:56px 60px;line-height:1.6}
+@media (max-width:760px){
+  .rp-out{font-size:15.5px;padding:14px}
+  .rp-dochint{margin:10px 10px 0;font-size:12px}
+  .rp-docwrap.hwp .rp-doc{padding:26px 18px;margin:12px 8px 40px}
+}
+@media print{.rp-dochint{display:none}}
