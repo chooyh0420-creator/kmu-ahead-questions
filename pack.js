@@ -143,21 +143,36 @@
       paintProgress(); return;
     }
     const done = mine.p.filter(x => x.d).length;
+    // 적고 있던 글과 커서는 다시 그려도 그대로 두기
+    const was = box.querySelector('[data-padd] input'), typing = was && { v: was.value, f: document.activeElement === was };
     box.innerHTML = `
       <div class="mine-hd"><h4>🎒 ${esc(n)}님의 짐칸</h4><em>${bar(done, mine.p.length)}</em><button type="button" class="lnk" data-name>이름 바꾸기</button></div>
       <ul class="plist">${mine.p.map((x, i) => `<li><label class="it${x.d ? ' on' : ''}"><input type="checkbox" data-p="${i}" ${x.d ? 'checked' : ''}><span class="bx"></span><span class="tx">${esc(x.t)}</span></label><button type="button" class="del" data-del="${i}" aria-label="삭제">✕</button></li>`).join('') || '<li class="empty">아직 비어 있어요. 아래에 챙길 것을 적어 보세요</li>'}</ul>
       <form class="padd" data-padd><input type="text" maxlength="40" placeholder="내 짐 추가 (예: 개인 약)" aria-label="내 짐 추가" autocomplete="off"><button type="submit">추가</button></form>
       <div class="quick">${QUICK.filter(q => !mine.p.some(x => x.t === q)).map(q => `<button type="button" data-q="${esc(q)}">＋ ${esc(q)}</button>`).join('')}</div>`;
+    if (typing) { const i = box.querySelector('[data-padd] input'); i.value = typing.v; if (typing.f) i.focus({ preventScroll: true }); }
     paintProgress();
+  }
+  // 이름 카드를 눌러 그 사람의 짐칸 열기 → 바로 적을 수 있게
+  function openAs(n) {
+    S.setName(n); paintOthers();
+    const box = $('#kMine');
+    box.querySelector('[data-padd] input')?.focus({ preventScroll: true });
+    box.closest('.mine').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    S.toast(`${n}님의 짐칸을 열었어요. 바로 적어 보세요 🎒`);
   }
   function paintOthers() {
     const box = $('#kOthers'); if (!box) return;
-    const list = Object.entries(others).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at)));
+    const me = S.getName(), open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.n));
+    const list = Object.entries(others).filter(([n]) => n !== me).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at)));
     if (!list.length) { box.innerHTML = ''; return; }
-    box.innerHTML = `<h4>👥 다른 분들의 짐칸 <small>보기만 가능해요</small></h4><div class="ogrid">${list.map(([n, o]) => {
+    box.innerHTML = `<h4>👥 ${me ? '다른 분들의 짐칸 <small>누르면 볼 수 있어요</small>' : '저장된 짐칸 <small>내 이름을 누르면 바로 이어서 적을 수 있어요</small>'}</h4><div class="ogrid">${list.map(([n, o]) => {
       const a = o.d.c.length, b = ALL_IDS.length, pd = o.d.p.filter(x => x.d).length;
-      return `<details class="ocard"><summary><b>${esc(n)}</b><span>공통 ${a}/${b}${o.d.p.length ? ` · 개인 ${pd}/${o.d.p.length}` : ''}</span><i style="--p:${Math.round(a / b * 100)}%"></i></summary>
-        ${o.d.p.length ? `<ul>${o.d.p.map(x => `<li class="${x.d ? 'on' : ''}">${x.d ? '✔' : '○'} ${esc(x.t)}</li>`).join('')}</ul>` : '<p class="empty">개인 짐을 아직 적지 않았어요</p>'}</details>`;
+      const top = `<b>${esc(n)}</b><span>공통 ${a}/${b}${o.d.p.length ? ` · 개인 ${pd}/${o.d.p.length}` : ''}</span><i style="--p:${Math.round(a / b * 100)}%"></i>`;
+      if (!me) return `<button type="button" class="ocard pick" data-as="${esc(n)}">${top}<em>✏️ 이어서 적기</em></button>`;
+      return `<details class="ocard" data-n="${esc(n)}" ${open.has(n) ? 'open' : ''}><summary>${top}</summary>
+        ${o.d.p.length ? `<ul>${o.d.p.map(x => `<li class="${x.d ? 'on' : ''}">${x.d ? '✔' : '○'} ${esc(x.t)}</li>`).join('')}</ul>` : '<p class="empty">개인 짐을 아직 적지 않았어요</p>'}
+        <button type="button" class="oas" data-as="${esc(n)}">✏️ ${esc(n)}님으로 이어서 적기</button></details>`;
     }).join('')}</div>`;
   }
 
@@ -204,6 +219,7 @@
     root.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('[data-name]') || t.closest('#kMe')) return S.askName();
+      const as = t.closest('[data-as]'); if (as) return openAs(as.dataset.as);
       const del = t.closest('[data-del]'); if (del) { mine.p.splice(+del.dataset.del, 1); paintMine(); persist(); return; }
       const q = t.closest('[data-q]'); if (q) { addItem(q.dataset.q); return; }
       if (t.closest('[data-reset]')) { if (confirm('공통 체크를 모두 해제할까요?')) { mine.c = []; paintCommon(); persist(); } }
@@ -228,9 +244,10 @@
     const local = loadLocal();
     if (wasAnon && n) { /* 이름 없이 체크해 둔 것을 새 이름으로 이어받기 */ const anon = (() => { try { return norm(JSON.parse(S.store.get('qa_pack_') || '{}')); } catch (e) { return norm({}); } })(); mine = union(local, anon); }
     else mine = local;
-    paintMine();
-    if (!n) return;
+    paintMine(); paintOthers();
+    if (!n) return refresh();
     const rows = await S.read(S.TAB.pack);
+    if (S.getName() !== n) return;      // 그사이 이름을 또 바꿨으면 그만
     const r = rows && rows.find(x => x[0] === n);
     if (r) { try { mine = union(norm(JSON.parse(r[1] || '{}')), mine); } catch (e) {} }
     paintMine(); persist();

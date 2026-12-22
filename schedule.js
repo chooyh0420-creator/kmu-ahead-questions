@@ -110,13 +110,13 @@
 
   Object.entries(P).forEach(([k, p]) => {
     if (k === 'hotel') return;
-    const html = `<div class="stop" data-k="${k}"><i></i><span><b>${esc(p.ko)}</b><small>${esc(p.en)}</small></span></div>`;
+    const html = `<div class="stop" data-k="${k}"><u class="ld"></u><i></i><span><b>${esc(p.ko)}</b><small>${esc(p.en)}</small></span></div>`;
     stopMk[k] = L.marker(p.ll, { icon: L.divIcon({ className: 'stop-wrap', html, iconSize: [0, 0] }) }).addTo(layer);
   });
   const hotelMk = L.marker(P.hotel.ll, {
     zIndexOffset: 2000,
     icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0], html:
-      `<div class="hotel"><div class="h-ic">🏨</div><div class="h-tag"><em>우리 숙소 · Our hotel</em><b>DoubleTree by Hilton</b><small>Newark–Fremont · 9박 · 9 nights</small></div></div>` })
+      `<div class="hotel"><u class="ld"></u><div class="h-ic">🏨</div><div class="h-tag"><em>우리 숙소 · Our hotel</em><b>DoubleTree by Hilton</b><small>Newark–Fremont · 9박 · 9 nights</small></div></div>` })
   }).addTo(layer);
   hotelMk.on('click', () => showHotel());
 
@@ -177,7 +177,7 @@
   function showHotel() {
     stopAll();
     daysEl.querySelectorAll('.day').forEach(b => b.classList.remove('on'));
-    routeLayer.clearLayers(); dimStops(null);
+    routeLayer.clearLayers(); scene = null; dimStops(null);
     card.innerHTML = `
       <div class="c-kicker">숙소 · Accommodation</div>
       <h3>DoubleTree by Hilton Hotel<br>Newark – Fremont</h3>
@@ -218,14 +218,114 @@
     card.classList.add('show');
   }
 
-  function dimStops(active) {
+  function dimStops(active, order = []) {
+    const h = hotelMk.getElement()?.querySelector('.hotel');
+    if (h) { h.classList.toggle('mini', order.length > 0); h.classList.remove('placed', 'ghost'); clearPos(h.querySelector('.h-tag')); }
     Object.entries(stopMk).forEach(([k, m]) => {
       const el = m.getElement()?.querySelector('.stop'); if (!el) return;
+      el.classList.remove('placed', 'ghost'); clearPos(el.querySelector('span'));
+      m.setZIndexOffset(active && active.has(k) ? 1000 : 0);      // 오늘 가는 곳이 항상 위로
+      el.querySelector('i').textContent = active && active.has(k) ? order.indexOf(k) + 1 : '';
+      el.querySelector('b').dataset.n = el.querySelector('i').textContent;
       el.classList.toggle('dim', !!active && !active.has(k));
       el.classList.toggle('act', !!active && active.has(k));
       el.classList.remove('arrived');
     });
   }
+
+  /* ── 말풍선 자리 잡기 · label placement ──────────
+     경로 선, 다른 말풍선, 장소 점, 화면 상자들과 겹치지 않는 가장 가까운 빈자리를 찾아요.
+     멀리 놓이면 가는 선으로 원래 위치와 이어 줘요. */
+  let scene = null;   // { legs:[{px,mk,min}], keys:[장소], boxes:[놓인 말풍선] }
+  const clearPos = (el) => { if (el) { el.style.left = el.style.top = el.style.right = ''; } };
+  const hit = (a, b, m = 0) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + m) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + m);
+  const near = (r, p) => ({ x: Math.max(r.x, Math.min(r.x + r.w, p.x)), y: Math.max(r.y, Math.min(r.y + r.h, p.y)) });
+  function segHits(p, q, r) {            // 연결선이 다른 말풍선을 지나가는지
+    for (let t = 0.1; t < 1; t += 0.1) { const x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t; if (x > r.x - 3 && x < r.x + r.w + 3 && y > r.y - 3 && y < r.y + r.h + 3) return true; }
+    return false;
+  }
+  function place() {
+    const s = scene; if (!s) return;
+    const size = map.getSize(), px = (ll) => map.latLngToContainerPoint(ll), phone = innerWidth < 720;
+    // 경로를 7px 간격 점으로 · sample the routes
+    const road7 = [], lines = s.legs.map(l => {
+      const pts = l.pts.map(px), out = [pts[0]];
+      for (let i = 1; i < pts.length; i++) { const a = out[out.length - 1], b = pts[i], d = Math.hypot(b.x - a.x, b.y - a.y); if (d < 7) continue; const n = Math.ceil(d / 7); for (let j = 1; j <= n; j++) out.push({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n }); }
+      road7.push(...out); return out;
+    });
+    const walls = ['.sch-head', '#schCard', '#schDays', '#rail'].map(q => document.querySelector(q)).filter(e => e && e.offsetWidth).map(e => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const dots = s.keys.map(k => { const p = px(P[k].ll), r = k === 'hotel' ? (phone ? 20 : 25) : 13; return { x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r }; });
+    // 놓을 말풍선: 장소 이름 먼저, 소요시간은 그다음
+    const labs = [];
+    s.keys.forEach(k => {
+      const root = (k === 'hotel' ? hotelMk : stopMk[k]).getElement()?.querySelector(k === 'hotel' ? '.hotel' : '.stop'); if (!root) return;
+      const el = root.querySelector(k === 'hotel' ? '.h-tag' : 'span');
+      labs.push({ root, el, w: el.offsetWidth, h: el.offsetHeight, at: [px(P[k].ll)], r: k === 'hotel' ? (phone ? 20 : 25) : 11 });
+    });
+    s.legs.forEach((l, i) => {
+      const root = l.mk?.getElement()?.querySelector('.leg-w'); if (!root) return;
+      const el = root.querySelector('.leglbl'), L7 = lines[i];
+      labs.push({ root, el, mk: l.mk, w: el.offsetWidth, h: el.offsetHeight, at: [0.5, 0.38, 0.62, 0.26, 0.74].map(f => L7[Math.min(L7.length - 1, Math.floor(L7.length * f))]), r: 4, leg: true });
+    });
+    // 후보 자리마다 '가리는 정도'를 미리 계산 (경로·점·화면 상자·거리)
+    labs.forEach(lab => {
+      lab.cand = [];
+      lab.at.forEach((a, ai) => {
+        for (const gap of [6, 16, 28, 42, 60, 82, 108, 138, 172]) for (let k = 0; k < 16; k++) {
+          const th = k * Math.PI / 8, cx = a.x + Math.cos(th) * (lab.w / 2 + lab.r + gap), cy = a.y + Math.sin(th) * (lab.h / 2 + lab.r + gap);
+          const box = { x: cx - lab.w / 2, y: cy - lab.h / 2, w: lab.w, h: lab.h }, end = near(box, a), wide = { x: box.x - 5, y: box.y - 5, w: box.w + 10, h: box.h + 10 };
+          let c = Math.hypot(end.x - a.x, end.y - a.y) * 1.2 + ai * 8, bad = 0;
+          for (const p of road7) if (p.x > wide.x && p.x < wide.x + wide.w && p.y > wide.y && p.y < wide.y + wide.h) c += 70;
+          for (const o of dots) { if (hit(wide, o)) bad += 600; else if (gap > 16 && segHits(a, end, o)) c += (o.x < a.x && o.x + o.w > a.x && o.y < a.y && o.y + o.h > a.y) ? 0 : 30; }
+          for (const w of walls) if (hit(wide, w)) bad += 900 + hit(box, w) / 10;
+          if (box.x < 6 || box.y < 6 || box.x + box.w > size.x - 6 || box.y + box.h > size.y - 6) bad += 1500;
+          lab.cand.push({ a, end, box, wide, base: c + bad, bad });
+        }
+      });
+      lab.cand.sort((m, n) => m.base - n.base);
+    });
+    const clash = (m, n) => (hit(m.wide, n.box) ? 700 + hit(m.box, n.box) / 5 : 0) + (segHits(m.a, m.end, n.box) ? 500 : 0) + (segHits(n.a, n.end, m.box) ? 500 : 0);
+    const pick = (lab, rest) => {
+      let b = null, bc = Infinity;
+      for (const m of lab.cand) { if (m.base >= bc) break; let c = m.base; for (const o of rest) if (o !== lab && o.now) { c += clash(m, o.now); if (c >= bc) break; } if (c < bc) { b = m; bc = c; } }
+      lab.now = b; lab.c = bc; return bc;
+    };
+    // 장소 이름: 놓는 순서를 바꿔 가며 가장 깔끔한 조합을 고르기
+    const names = labs.filter(l => !l.leg), times = labs.filter(l => l.leg);
+    let win = null;
+    for (let t = 0; t < Math.min(8, names.length * 2); t++) {
+      const ord = names.map((_, n) => names[(n + t) % names.length]); if (t % 2) ord.reverse();
+      names.forEach(l => { l.now = null; });
+      let sum = 0;
+      for (let n = 0; n < 4; n++) { sum = 0; ord.forEach(l => { sum += pick(l, names); }); }
+      if (!win || sum < win.sum) win = { sum, now: names.map(l => l.now) };
+    }
+    names.forEach((l, n) => { l.now = win.now[n]; });
+    // 소요시간: 남은 자리에. 멀리 놓이면 달리는 동안만 보이므로 서로는 겹쳐도 괜찮아요
+    times.forEach(l => { pick(l, names.concat(times)); });
+    labs.forEach(l => {
+      Object.assign(l, { a: l.now.a, end: l.now.end, box: l.now.box });
+      l.bad = l.now.bad + labs.reduce((s, o) => s + (o !== l && o.now && !(o.leg && l.leg) && hit(l.box, o.now.box) ? 1 : 0), 0);
+    });
+    labs.forEach(l => {
+      if (l.mk) l.mk.setLatLng(map.containerPointToLatLng([l.a.x, l.a.y]));
+      l.el.style.left = (l.box.x - l.a.x).toFixed(1) + 'px'; l.el.style.top = (l.box.y - l.a.y).toFixed(1) + 'px'; l.el.style.right = 'auto';
+      const dx = l.end.x - l.a.x, dy = l.end.y - l.a.y, len = Math.hypot(dx, dy), ld = l.root.querySelector('.ld');
+      ld.style.width = (len > l.r + 9 ? len : 0) + 'px'; ld.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+      l.root.classList.add('placed');
+      l.root.classList.toggle('brief', !!l.leg && len > 48);      // 멀리 놓인 소요시간은 달리는 동안만 보여 줘요
+      l.root.classList.toggle('nofit', !!l.leg && l.bad > 0);   // 빈자리가 없으면 소요시간은 숨겨요(오른쪽 카드에 있음)
+    });
+    s.labs = labs;
+  }
+  // 차가 말풍선 위를 지나는 순간만 투명하게 · fade a label while the car passes it
+  function ghost(ll) {
+    if (!scene?.labs) return;
+    const p = ll && map.latLngToContainerPoint(ll);
+    scene.labs.forEach(l => l.root.classList.toggle('ghost', !!p && p.x > l.box.x - 22 && p.x < l.box.x + l.box.w + 22 && p.y > l.box.y - 22 && p.y < l.box.y + l.box.h + 22));
+  }
+  let placeT = 0;
+  map.on('moveend zoomend resize', () => { clearTimeout(placeT); placeT = setTimeout(place, 60); });
 
   // 모바일: 카드 윗부분을 누르면 펼치기/접기 · tap the card top to expand on phones
   card.addEventListener('click', e => {
@@ -269,13 +369,21 @@
     daysEl.querySelectorAll('.day').forEach((b, j) => b.classList.toggle('on', j === i));
     daysEl.querySelector(`.day[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     renderDay(i);
-    routeLayer.clearLayers();
-    const legs = legsOf(d);
-    dimStops(new Set(d.route.filter(k => k !== 'hotel')));
+    routeLayer.clearLayers(); scene = null;
+    const legs = legsOf(d), order = [...new Set(d.route.filter(k => k !== 'hotel'))];
+    dimStops(new Set(order), order);
     if (DAYS[i + 1]) prefetch(DAYS[i + 1]);
-    if (!atAll()) fitAll(true);
+    const moved = atAll() ? null : new Promise(r => { map.once('moveend', r); setTimeout(r, 1000); });
+    if (moved) fitAll(true);
     if (!legs.length) { await sleep(1400); return my === token; }
     const geoms = await Promise.all(legs.map(l => geom(l.a, l.b)));
+    await moved;
+    if (my !== token) return false;
+    // 소요시간 말풍선까지 미리 자리를 잡아 두고, 그 구간을 달릴 때 보여 줘요
+    scene = { keys: [...new Set(d.route)], legs: legs.map((l, k) => ({ pts: geoms[k], mk: l.min < 10 ? null :
+      L.marker(geoms[k][0], { interactive: false, zIndexOffset: 500, icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0],
+        html: `<div class="leg-w" style="--c:${COLORS[k % COLORS.length]}"><u class="ld"></u><div class="leglbl">🚗 ${fmtKo(l.min)} · ${Math.round(l.km)}km</div></div>` }) }).addTo(routeLayer) })) };
+    place();
     await sleep(250);
     for (let k = 0; k < legs.length; k++) {
       if (my !== token) return false;
@@ -294,7 +402,9 @@
       const casing = L.polyline([pts[0]], { color: '#fff', weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
       const line = L.polyline([pts[0]], { color, weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
       const car = L.marker(pts[0], { zIndexOffset: 3000, icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0],
-        html: `<div class="carmk" style="--c:${color}"><span>🚗</span><em>약 ${fmtKo(l.min)} · ${l.km.toFixed(1)}km</em></div>` }) }).addTo(routeLayer);
+        html: `<div class="carmk" style="--c:${color}"><span>🚗</span></div>` }) }).addTo(routeLayer);
+      const lbl = scene?.legs[k]?.mk?.getElement()?.querySelector('.leg-w');
+      lbl?.classList.add('show', 'on');
       // 누적 거리 · cumulative distance
       const cum = [0];
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], (pts[i][1] - pts[i - 1][1]) * 0.79));
@@ -310,14 +420,11 @@
         const seg = cum[idx] - cum[idx - 1] || 1, t = Math.max(0, Math.min(1, (dist - cum[idx - 1]) / seg));
         const cur = [pts[idx - 1][0] + (pts[idx][0] - pts[idx - 1][0]) * t, pts[idx - 1][1] + (pts[idx][1] - pts[idx - 1][1]) * t];
         const drawn = pts.slice(0, idx); drawn.push(cur);
-        line.setLatLngs(drawn); casing.setLatLngs(drawn); car.setLatLng(cur);
+        line.setLatLngs(drawn); casing.setLatLngs(drawn); car.setLatLng(cur); ghost(cur);
         if (f < 1) requestAnimationFrame(frame);
         else {
           routeLayer.removeLayer(car);
-          // 구간 가운데에 소요시간 남기기 · leave a time label mid-route
-          const mid = pts[Math.max(0, cum.findIndex(c => c >= total / 2))];
-          if (l.min >= 10) L.marker(mid, { interactive: false, icon: L.divIcon({ className: 'stop-wrap', iconSize: [0, 0],
-            html: `<div class="leglbl" style="--c:${color}">🚗 ${fmtKo(l.min)} · ${Math.round(l.km)}km</div>` }) }).addTo(routeLayer);
+          ghost(null); lbl?.classList.remove('on');
           line.setStyle({ opacity: 0.8 });
           row?.classList.remove('active'); row?.classList.add('done');
           const el = stopMk[l.b]?.getElement()?.querySelector('.stop');

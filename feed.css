@@ -601,3 +601,13 @@ body.ex-editing #expense{z-index:1500;left:0}
   #exPrint h1{font-size:17pt;margin-bottom:6pt}#exPrint p{margin-bottom:10pt;font-size:10pt}#exPrint table{width:100%;font-size:7.5pt;overflow-wrap:anywhere}#exPrint td,#exPrint th{padding:3pt}#exPrint th{background:#eef1f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ex-pr{display:grid;grid-template-columns:1fr 1fr;gap:12pt;margin-top:16pt}.ex-pr figure{break-inside:avoid;border:1px solid #bbb;padding:6pt}.ex-pr img{display:block;width:100%;height:92mm;object-fit:contain}.ex-pr figcaption{margin-top:5pt;font-size:8.5pt}
 }
+
+/* 짐칸: 이름 카드를 눌러 이어서 적기 */
+.ocard.pick{display:block;position:relative;width:100%;padding:11px 12px 16px;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
+.ocard.pick:hover,.ocard.pick:focus-visible{background:#fff4d9;border-color:#c8102e}
+.ocard.pick b{display:block;font-size:14px;font-weight:800}
+.ocard.pick span{display:block;margin-top:2px;font-size:12px;color:#7a6a4a}
+.ocard.pick em{display:inline-block;margin-top:7px;font-style:normal;font-size:12.5px;font-weight:700;color:#b30e28}
+.ocard.pick i{position:absolute;left:12px;right:12px;bottom:7px;height:5px;border-radius:4px;background:linear-gradient(90deg,#2e9e5b var(--p),#eadfc4 0)}
+.oas{display:block;width:calc(100% - 22px);margin:0 11px 11px;padding:9px;border-radius:10px;background:#f4ead2;color:#8f0c20;font-size:12.5px;font-weight:700}
+.oas:hover{background:#fff4d9}
