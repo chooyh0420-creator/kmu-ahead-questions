@@ -3,7 +3,7 @@
   'use strict';
   const SHEET_ID = '1PwcnxWwf6DCnAaDzhMqLhebVmp-qepsUyfjW_r1KV1c';
   const SAVE_URL = 'https://script.google.com/macros/s/AKfycbw1rWoRfCSISmSWSCn0eiF7guFd5La7dC_LnWzje73ynuQufL5lyTUyYqcN6SBGT4SQ/exec';
-  const TAB = { like: '좋아요', cmt: '댓글', pack: '짐체크', photo: '사진', rep: '보고서' };
+  const TAB = { like: '좋아요', cmt: '댓글', pack: '짐체크', photo: '사진', rep: '보고서', exp: '경비' };
   const NAMES = ['추윤호', '주성현', '김진명', '정철종', '권재환', '안정훈', '황대관'];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,6 +47,15 @@
       await fetch(SAVE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e) }; }
+  }
+
+  /* ── 보내고 결과까지 받기 · POST and read the reply (영수증 인식 결과) ── */
+  async function call(data, ms = 90000) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data), signal: ac.signal });
+      return await r.json();
+    } catch (e) { return null; } finally { clearTimeout(t); }
   }
 
   /* ── 저장 프로그램에 물어보기 · JSONP GET (용량 조회 등) ── */
@@ -119,5 +128,5 @@
     const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate();
   };
 
-  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, ask, toast, askName, ensureName, ago, cleanName };
+  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, call, ask, toast, askName, ensureName, ago, cleanName };
 })();
