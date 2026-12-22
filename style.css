@@ -59,6 +59,7 @@ body.open .total{opacity:0;pointer-events:none}
 .pin .tag small{display:block;font-size:12px;color:#5b6577;margin-top:1px}
 .pin .cnt{position:absolute;top:-9px;right:-9px;min-width:24px;height:24px;padding:0 7px;border-radius:99px;
   background:var(--accent);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+.pin.low .tag{bottom:auto;top:17px}.pin.low .tag::after{display:none}
 .pin .cnt.zero{background:#8a93a5}
 .pin:hover .tag{transform:translateX(-50%) translateY(-3px)}
 .pin.left:hover .tag,.pin.right:hover .tag{transform:translateY(-3px)}
@@ -74,6 +75,7 @@ body.open .total{opacity:0;pointer-events:none}
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.4);
   max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none;transition:bottom .45s var(--ease)}
 .dock::-webkit-scrollbar{display:none}
+@media (min-width:861px){.dock{width:max-content;max-width:calc(100vw - 150px)}}
 .chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;padding:9px 15px;border-radius:14px;
   transition:background .25s,transform .25s var(--ease);text-align:left}
 .chip:hover{background:rgba(255,255,255,.08)}

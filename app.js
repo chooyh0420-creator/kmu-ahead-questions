@@ -146,6 +146,16 @@
     markers[inst.key] = m;
   });
 
+  // 이름표가 왼쪽 위 안내 카드에 가려지면 점 아래로 내려요
+  function dodge() {
+    const c = $('.brand').getBoundingClientRect(); if (!c.width || innerWidth <= 720) return;
+    INST.forEach(i => {
+      const p = markers[i.key].getElement()?.querySelector('.pin'); if (!p) return; p.classList.remove('low');
+      const r = p.querySelector('.tag').getBoundingClientRect(); p.classList.toggle('low', !document.body.classList.contains('open') && r.left < c.right + 6 && r.right > c.left && r.top < c.bottom + 6 && r.bottom > c.top);
+    });
+  }
+  map.on('moveend zoomend', dodge); addEventListener('load', dodge); document.fonts?.ready.then(dodge);
+
   /* ── 하단 독 · Dock ───────────────────────────── */
   const dock = $('#dock');
   const renderDock = () => {
