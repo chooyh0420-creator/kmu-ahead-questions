@@ -20,8 +20,8 @@
   let cpuOnly = !MOBILE;      // PC 내장 그래픽은 다른 작업과 겹치면 멈칫해서 CPU로 돌려요
   function model(k) {
     if (asr[k]) return asr[k]; const o = asr[k] = { on: null };
-    const w = worker({ t: 'asr', lang: 'en', cpu: cpuOnly }, (d) => { if (d.t === 'load') { if (k === 'f') QASR.onprogress?.(d.pct, d.mb); } else o.on?.(d); });
-    o.w = w.w; o.p = w.ready.then(d => { o.ok = true; o.dev = d.dev; if (k === 'f') QASR.onprogress?.(null, 0); return o; }, e => { delete asr[k]; if (k === 'f') QASR.onprogress?.(null, 0); throw e; }); return o;
+    const w = worker({ t: 'asr', lang: 'en', cpu: cpuOnly, n: k === 'f' ? 6 : 4 }, (d) => { if (d.t === 'load') { if (k === 'f') QASR.onprogress?.(d.pct, d.mb); } else o.on?.(d); });
+    o.w = w.w; o.p = w.ready.then(d => { o.ok = true; o.dev = d.dev; o.threads = d.threads; if (k === 'f') QASR.onprogress?.(null, 0); return o; }, e => { delete asr[k]; if (k === 'f') QASR.onprogress?.(null, 0); throw e; }); return o;
   }
   async function openMic() {
     clearTimeout(closeT); if (mic) { mic.ctx.resume?.(); return mic; } if (micP) return micP;
@@ -93,6 +93,6 @@
     _emit(transcript, isFinal, more) { const i = this.res.length && !this.res[this.res.length - 1].isFinal ? this.res.length - 1 : this.res.length, x = [{ transcript, confidence: 1 }]; x.isFinal = isFinal; x.more = !!more; this.res[i] = x; this.onresult?.({ resultIndex: i, results: this.res }); }
   }
   QASR.supported = !!(navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode && window.Worker && window.WebAssembly);
-  QASR.loaded = () => !!asr.f?.ok;
+  QASR.loaded = () => !!asr.f?.ok; QASR.info = () => Object.entries(asr).map(([k, o]) => `${k}:${o.dev}x${o.threads}`).join(' ');
   window.QASR = QASR;
 })();
