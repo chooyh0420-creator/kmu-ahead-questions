@@ -456,18 +456,25 @@
 
   /* ── 모드 전환 · Mode switching (modes.js가 부름) ── */
   const body = document.body;
-  function enter() {
-    if (Q.isOpen()) Q.close();
-    body.classList.add('mode-schedule');
-    Q.satLayers.forEach(l => map.removeLayer(l));
-    road.addTo(map);
-    Object.values(Q.markers).forEach(m => map.removeLayer(m));
-    layer.addTo(map); routeLayer.addTo(map);
+  function bounds() {
     // 일정 화면은 패널이 많아서 조금 더 여유 있게 · a little more room around the panels
     map.setMaxBounds(null);
     map.setMinZoom(Q.homeZoom() - (innerWidth < 720 ? 2.5 : 1.5));
     map.setMaxBounds(innerWidth < 720 ? L.latLngBounds([[36.5, -123.4], [38.6, -120.9]]) : L.latLngBounds([[36.80, -122.85], [38.05, -121.50]]));
-    showHotel();
+  }
+  let lastW = innerWidth;
+  addEventListener('qmap:resized', () => { if (innerWidth === lastW) return; lastW = innerWidth; bounds(); fitAll(true); });   // 주소창이 접히는 정도로는 지도를 움직이지 않아요
+  // 연수 기간에는 오늘 일정을 바로 보여 줘요
+  const todayIx = () => { const n = new Date(); return n.getFullYear() === 2027 && n.getMonth() === 0 ? DAYS.findIndex(d => d.d === `1/${n.getDate()}`) : -1; };
+  function enter() {
+    if (Q.isOpen()) Q.close();
+    body.classList.add('mode-schedule'); lastW = innerWidth;
+    Q.satLayers.forEach(l => map.removeLayer(l));
+    road.addTo(map);
+    Object.values(Q.markers).forEach(m => map.removeLayer(m));
+    layer.addTo(map); routeLayer.addTo(map);
+    bounds();
+    const ti = todayIx(); if (ti >= 0) playDay(ti); else showHotel();
     DAYS.slice(0, 3).forEach(prefetch);
   }
   function exit() {
@@ -484,7 +491,7 @@
   window.QSCHED = { enter, exit, P, DAYS, geom, legsOf };
   $('#schFilm').addEventListener('click', () => { stopAll(); token++; window.QFILM?.open(); });
   addEventListener('keydown', e => {
-    if (!body.classList.contains('mode-schedule')) return;
+    if (!body.classList.contains('mode-schedule') || body.classList.contains('fm-open')) return;
     const on = [...daysEl.querySelectorAll('.day')].findIndex(b => b.classList.contains('on'));
     if (e.key === 'ArrowRight') { stopAll(); playDay(Math.min(DAYS.length - 1, on + 1)); }
     if (e.key === 'ArrowLeft') { stopAll(); playDay(Math.max(0, on - 1)); }

@@ -20,8 +20,13 @@
   let rep = {};            // rep[key][item] = { text, name, time }
   let view = { tab: 'person', key: null };   // tab: person | module
   let active = false, built = false, timer = 0;
-  const dirty = new Map(); // `${key}|${item}` -> { text, t }
-  const saveTimers = new Map();
+  // 아직 시트에 못 올린 칸 `${key}|${item}` -> { text, name, t }. 기기에도 적어 두어서 인터넷이 끊기거나 창을 닫아도 잃어버리지 않아요
+  const grab = (k) => { try { return Object.entries(JSON.parse(S.store.get(k) || '{}')); } catch (e) { return []; } };
+  const dirty = new Map(grab('qa_rep_dirty').map(([k, v]) => [k, { ...v, old: true }]));
+  // 방금 올린 칸. 시트에서 읽은 내용이 이보다 예전이면 내 것을 보여 줘요
+  const recent = new Map(grab('qa_rep_recent'));
+  const keepBoth = () => { S.store.set('qa_rep_dirty', JSON.stringify(Object.fromEntries(dirty))); S.store.set('qa_rep_recent', JSON.stringify(Object.fromEntries(recent))); };
+  const cut = (k) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
 
   const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const orgsOf = (s) => String(s || '').split(/\s*,\s*/).filter(Boolean);
@@ -32,31 +37,49 @@
     const [o, m, w, f, inp] = await Promise.all([
       S.read('①기존질문', MERGED_ID), S.read('②합친질문', MERGED_ID), S.read('③인터넷조사', MERGED_ID),
       S.read('④현장질문(알짜)', MERGED_ID), S.read('질문 입력')]);
-    if (!o || !o.length) return false;
+    if (!o || !o.length || (Q && (!m || !w || !f))) return false;
     const merged = {};
     (m || []).forEach(r => { if (r[0]) merged[r[0]] = { no: r[0], org: r[1], field: r[2], q: r[4], verdict: r[5] }; });
     (w || []).forEach(r => { if (r[0] && merged[r[0]]) Object.assign(merged[r[0]], { web: r[2], src: r[3], verdict: r[4] || merged[r[0]].verdict }); });
     (f || []).forEach(r => { if (r[0] && merged[r[0]]) Object.assign(merged[r[0]], { field_q: r[3], owner: r[2] }); });
     const orig = o.filter(r => r[0] && r[1]).map(r => ({ id: 'q' + String(r[0]).replace(/\.0$/, ''), no: String(r[0]).replace(/\.0$/, ''), name: norm(r[1]), dept: norm(r[2]), org: norm(r[3]), field: norm(r[4]), q: r[5], prio: r[6], mno: norm(r[7]) }));
-    const known = new Set(orig.map(x => norm(x.q)));
-    const extra = (inp || []).filter(r => r[1] && r[5] && r[1] !== '작성자' && !known.has(norm(r[5])))
-      .map(r => ({ id: 'n' + String(r[0]).replace(/\.0$/, '') + '_' + norm(r[5]).length, no: String(r[0]).replace(/\.0$/, ''), name: norm(r[1]), dept: norm(r[2]), org: norm(r[3]), field: norm(r[4]), q: r[5], prio: r[6], mno: '', extra: true }));
-    Q = { orig: orig.concat(extra), merged };
+    // 번호와 이름이 같으면 같은 질문이에요 (질문 글을 고쳐도 '추가' 질문으로 겹쳐 나오지 않고, 고친 글이 보여요)
+    const known = new Set(orig.map(x => norm(x.q))), byNo = new Map(orig.map(x => [x.no + '|' + x.name, x]));
+    const extra = (inp || []).filter(r => {
+      if (!r[1] || !r[5] || r[1] === '작성자' || known.has(norm(r[5]))) return false;
+      const same = byNo.get(String(r[0]).replace(/\.0$/, '') + '|' + norm(r[1])); if (same) { same.q = r[5]; return false; }
+      return true;
+    }).map(r => ({ id: 'n' + String(r[0]).replace(/\.0$/, '') + '_' + norm(r[1]), no: String(r[0]).replace(/\.0$/, ''), name: norm(r[1]), dept: norm(r[2]), org: norm(r[3]), field: norm(r[4]), q: r[5], prio: r[6], mno: '', extra: true }));
+    Q = { orig: orig.concat(extra), merged, at: Date.now(), stale: !!(o.stale || (m && m.stale)) };
     return true;
   }
   async function loadRep() {
     const r = await S.read(S.TAB.rep, null, '키');
-    if (r === null) return false;
+    S.live($('#rpLive'), r); if (r === null) return false;
     const next = {};
     r.forEach(x => { if (!x[0] || !x[1]) return; (next[x[0]] ||= {})[x[1]] = { text: x[2], name: x[3], time: x[4] }; });
-    // 아직 저장 중인 칸은 내가 쓴 내용을 우선
-    dirty.forEach((v, k) => { const [key, item] = k.split('|'); (next[key] ||= {})[item] = { text: v.text, name: S.getName(), time: new Date().toISOString() }; });
-    rep = next;
+    const at = (k) => { const [key, item] = cut(k); return (next[key] || {})[item]; }, set = (k, v) => { const [key, item] = cut(k); (next[key] ||= {})[item] = v; };
+    // 방금 올린 칸이 아직 시트 읽기에 안 나타났으면 내가 올린 내용으로
+    recent.forEach((v, k) => { const c = at(k); if (c ? c.time >= v.time : !v.text.trim() || (!r.stale && Date.now() - v.at > 300000)) { if (!r.stale) recent.delete(k); } else set(k, { text: v.text, name: v.name, time: v.time }); });
+    // 아직 못 올린 칸은 내가 쓴 내용을 우선. 그 사이 다른 사람이 같은 칸을 고쳤으면 두 글을 모두 남겨요
+    dirty.forEach((v, k) => {
+      const c = at(k);
+      if (!r.stale && (v.old || v.fail) && c) {
+        if (c.text === v.text) { dirty.delete(k); return; }
+        if (c.name && c.name !== v.name && c.time > new Date(v.t).toISOString() && !k.endsWith('|meta')) {
+          if (c.text.includes(v.text)) { dirty.delete(k); return; }
+          v.text = `${c.text}\n\n[${v.name || '이름 없음'} · 저장되지 못했던 내용]\n${v.text}`; v.t = Date.now();
+        }
+      }
+      if (!r.stale) v.old = false;
+      set(k, { text: v.text, name: v.name, time: new Date(v.t).toISOString() });
+    });
+    keepBoth(); rep = next;
     return true;
   }
   const val = (key, item) => (rep[key] && rep[key][item] ? rep[key][item].text : '');
   const meta = (key) => { try { return JSON.parse(val(key, 'meta') || '{}'); } catch (e) { return {}; } };
-  const people = () => Object.keys(rep).filter(k => !k.startsWith('M:') && rep[k].meta).sort((a, b) => S.NAMES.indexOf(a) - S.NAMES.indexOf(b));
+  const people = () => Object.keys(rep).filter(k => !k.startsWith('M:') && rep[k].meta).sort((a, b) => (S.NAMES.indexOf(a) + 1 || 99) - (S.NAMES.indexOf(b) + 1 || 99));
   // 질문마다 한 칸(memo). 예전 두 칸(ans·note)에 쓴 글이 있으면 memo가 비었을 때 대신 보여 줘요
   const legacy = (key, id) => [val(key, `${id}:ans`), val(key, `${id}:note`)].filter(t => t && t.trim()).join('\n\n');
   const qtext = (key, id) => { const m = val(key, `${id}:memo`); return m && m.trim() ? m : legacy(key, id); };   // 사전 정리
@@ -73,23 +96,62 @@
 
   /* ── 저장 ── */
   function queueSave(key, item, text) {
-    const k = key + '|' + item;
-    dirty.set(k, { text, t: Date.now() });
+    dirty.set(key + '|' + item, { text, name: S.getName() || '', t: Date.now() }); keepBoth();
     (rep[key] ||= {})[item] = { text, name: S.getName(), time: new Date().toISOString() };
     setStatus('saving');
-    clearTimeout(saveTimers.get(k));
-    saveTimers.set(k, setTimeout(async () => {
-      const cur = dirty.get(k); if (!cur) return;
-      const r = await S.post({ action: 'rep', key, item, text: cur.text, name: S.getName() || '' });
-      if (dirty.get(k) === cur) dirty.delete(k);
-      setStatus(r.ok ? 'saved' : 'fail');
-      try { S.store.set('qa_rep_' + k, cur.text); } catch (e) {}
-    }, SAVE_MS));
+    clearTimeout(pushT); pushT = setTimeout(push, SAVE_MS);
   }
+  // 바뀐 칸을 하나씩 차례로 올려요. 시트에 들어갔다는 답을 받은 칸만 '저장됨'으로 봐요
+  let pushing = false, pushT = 0;
+  async function push() {
+    if (pushing) return; pushing = true; clearTimeout(pushT); let bad = false;
+    try {
+      for (let e; (e = [...dirty].find(([, v]) => !v.fail && !v.old && Date.now() - v.t >= SAVE_MS - 60));) {
+        const [k, cur] = e, [key, item] = cut(k);
+        const r = await S.call({ action: 'rep', key, item, text: cur.text, name: cur.name }, 40000);
+        if (r && r.ok) { recent.set(k, { text: cur.text, name: cur.name, time: r.time || new Date().toISOString(), at: Date.now() }); if (dirty.get(k) === cur) dirty.delete(k); keepBoth(); }
+        else { cur.fail = true; bad = true; if (!r) break; }
+      }
+    } finally { pushing = false; }
+    clearTimeout(pushT);
+    if (!dirty.size) setStatus('saved');
+    else if (bad || [...dirty.values()].some(v => v.fail || v.old)) { setStatus('fail'); pushT = setTimeout(resume, 25000); }
+    else pushT = setTimeout(push, SAVE_MS);
+  }
+  // 못 올린 칸 다시 올리기: 먼저 시트의 최신 내용을 확인하고 올려요
+  async function resume() {
+    if (!dirty.size || pushing) return;
+    const ok = navigator.onLine && await loadRep();
+    if (!ok || [...dirty.values()].some(v => v.old)) { clearTimeout(pushT); pushT = setTimeout(resume, 30000); return; }
+    dirty.forEach(v => { v.fail = false; }); if (active) syncFields(true); push();
+  }
+  addEventListener('online', resume);
+  if (dirty.size) setTimeout(resume, 3500);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return resume();
+    dirty.forEach((v, k) => { if (v.old || v.fail) return; const [key, item] = cut(k); S.beacon({ action: 'rep', key, item, text: v.text, name: v.name }); });
+  });
   function setStatus(s) {
     const el = $('#rpSave'); if (!el) return;
     el.className = 'rp-save ' + s;
-    el.textContent = s === 'saving' ? '저장 중…' : s === 'saved' ? `저장됨 ✓ ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}` : '저장 실패 · 잠시 뒤 다시 입력해 주세요';
+    el.textContent = s === 'saving' ? '저장 중…' : s === 'saved' ? `저장됨 ✓ ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}` : '이 기기에 저장했어요 · 인터넷이 연결되면 자동으로 올려요';
+  }
+  // 작성 화면을 다시 그리지 않고, 다른 사람이 고친 칸만 바꿔 넣어요 (내가 쓰고 있는 칸은 그대로)
+  function syncFields(all) {
+    if (!view.key) return;
+    document.querySelectorAll('#rpBody textarea[data-k]').forEach(t => {
+      const key = t.dataset.k, item = t.dataset.i, cur = val(key, item); if (!all && dirty.has(key + '|' + item)) return;
+      const v = cur && cur.trim() ? cur : /:memo$/.test(item) ? legacy(key, item.slice(0, -5)) : cur;
+      if (v === t.value) return;
+      const at = document.activeElement === t ? t.selectionStart : -1; t.value = v;
+      if (at >= 0) t.setSelectionRange(Math.min(at, v.length), Math.min(at, v.length));
+      t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 640) + 'px';
+    });
+    if (view.key.startsWith('M:') || dirty.has(view.key + '|meta')) return;
+    const m = meta(view.key), ti = $('#rpBody input[data-meta="title"]'), p = progress(view.key), pr = $('#rpBody .rp-progress');
+    if (ti && ti.value !== (m.title || '')) ti.value = m.title || '';
+    document.querySelectorAll('#rpBody [data-modtoggle]').forEach(b => b.classList.toggle('on', (m.modules || []).includes(b.dataset.modtoggle)));
+    if (pr) { pr.firstElementChild.style.width = p.pct + '%'; pr.lastElementChild.textContent = `질문 ${p.filled}/${p.qs} 작성 · 정리 ${p.sums}/${SUMS.length}`; }
   }
 
   /* ── 화면: 첫 화면 (사람 카드 / 모듈 카드) ── */
@@ -525,17 +587,15 @@
     else if (view.key) renderPerson(view.key);
     else renderHome();
     document.querySelectorAll('#rpBody textarea').forEach(t => { if (t.value) t.style.height = Math.min(t.scrollHeight + 2, 640) + 'px'; });
+    if (dirty.size) setStatus([...dirty.values()].some(v => v.fail || v.old) ? 'fail' : 'saving');
   }
   function go(key) { view.key = key; $('#reports').classList.toggle('rp-editing', !!key); render(); $('#reports').scrollTop = 0; }
 
   async function refresh(first) {
-    const ok = await loadRep();
-    const live = $('#rpLive');
-    if (!ok) { live.textContent = '연결이 잠시 불안정해요 · Retrying'; live.parentElement.classList.add('err'); return; }
-    live.parentElement.classList.remove('err');
-    live.textContent = `실시간 연동 · Live ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`;
-    // 입력 중인 화면은 다시 그리지 않아요 (커서가 튀지 않게). 목록 화면만 새로 고침
-    if (first || !view.key) render();
+    if (!Q || Q.stale || (first && Date.now() - Q.at > 600000)) { const had = !!Q, ok = await loadQuestions(); if (!Q) { $('#rpBody').innerHTML = '<p class="muted center">질문 시트를 불러오지 못했어요. 인터넷이 연결되면 자동으로 다시 불러올게요.</p>'; return; } if (ok && !had) first = true; }
+    if (!await loadRep() && !first) return;
+    // 입력 중인 화면은 다시 그리지 않아요 (커서가 튀지 않게). 목록 화면은 새로 고치고, 작성 화면은 달라진 칸만 바꿔요
+    if (first || (!view.key && !($('#rpPick') && !$('#rpPick').hidden))) render(); else syncFields();
   }
 
   function build() {
@@ -599,7 +659,10 @@
       }
       const dl = t.closest('[data-delrep]'); if (dl) {
         if (!confirm(`${dl.dataset.delrep} 님의 보고서 노트를 모두 지울까요? 되돌릴 수 없어요.`)) return;
-        await S.post({ action: 'repdel', key: dl.dataset.delrep }); delete rep[dl.dataset.delrep]; go(null); S.toast('지웠어요');
+        dl.disabled = true; const key = dl.dataset.delrep, r = await S.call({ action: 'repdel', key }, 40000);
+        if (!r || !r.ok) { dl.disabled = false; return S.toast('지우지 못했어요. 인터넷을 확인하고 다시 해 주세요'); }
+        [dirty, recent].forEach(mp => [...mp.keys()].forEach(k => { if (cut(k)[0] === key) mp.delete(k); })); keepBoth();
+        delete rep[key]; go(null); S.toast('지웠어요');
       }
     });
     root.addEventListener('submit', (e) => {
@@ -618,8 +681,6 @@
         const key = view.key, m = meta(key); m[t.dataset.meta] = t.value.slice(0, 200); queueSave(key, 'meta', JSON.stringify(m));
       }
     });
-    $('#rpOnly').addEventListener('change', () => docKey && openDoc(docKey));
-    addEventListener('beforeunload', (e) => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
   }
 
   function createFor(name) {
@@ -636,13 +697,11 @@
   async function enter() {
     document.body.classList.add('mode-reports'); active = true;
     if (!built) { build(); built = true; }
-    if (!Q) {
-      const ok = await loadQuestions();
-      if (!ok) { $('#rpBody').innerHTML = '<p class="muted center">질문 시트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; }
-    }
-    await refresh(true);
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS);
+    await refresh(true);
   }
   function exit() { document.body.classList.remove('mode-reports'); active = false; clearInterval(timer); closeDoc(); }
-  window.QREPORTS = { enter, exit };
+  // 뒤로 가기: 보고서 미리보기 → 작성 화면 → 목록 순서로
+  const back = () => { if (docKey) { closeDoc(); return true; } if (view.key) { go(null); return true; } return false; };
+  window.QREPORTS = { enter, exit, back };
 })();

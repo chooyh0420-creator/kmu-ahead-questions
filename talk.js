@@ -57,7 +57,7 @@
   let rate = +(S.store.get('qa_rate') || 0.9);
   // 준비된 문장은 원어민 음성 파일로, 그때그때 만든 문장은 기기의 목소리로 읽어요
   const VO = D.vo || {}, voKey = (t) => ('0000000' + hash(t).toString(16)).slice(-8), packs = {}, SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; let vo = null, voNo = 0;
-  const pack = (n) => packs[n] ||= fetch(`voice-${n}.bin`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => (packs[n].b = b)).catch(() => { delete packs[n]; return null; });
+  const pack = (n) => packs[n] ||= fetch(`voice-${n}.bin?v=1`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => (packs[n].b = b)).catch(() => { delete packs[n]; return null; });
   const warm = () => [...new Set(deck.map(d => VO[voKey(d.en)]?.[0]).filter(Boolean))].forEach(pack);      // 보이는 문장의 음성을 미리 받아 둬요
   async function say(text, onend) {
     const v = VO[voKey(text)]; hush(); if (!v) return sayTTS(text, onend);
@@ -228,11 +228,14 @@
     return r;
   }
   let deaf = 0;
-  function useOwn() { own = true; S.store.set('qa_asr', 'own'); S.toast('이 브라우저의 음성 인식이 응답하지 않아서, 사이트가 직접 받아 적을게요'); start(mode); }
-  if (OWN) QASR.onprogress = (pct, mb) => { if (!run && pct !== null) return; alertBar(pct === null ? '' : pct >= 99 ? '거의 다 됐어요. 음성 인식을 켜는 중이에요… 지금부터 하는 말도 놓치지 않고 받아 적어요.' : `음성 인식을 준비하고 있어요 <b>${pct}%</b> · 자료 약 ${mb}MB를 처음 한 번만 받아요. 와이파이에서 미리 받아 두시면 좋아요.`); };
+  // 휴대폰 데이터로 큰 자료를 갑자기 받지 않게, 휴대폰에서는 먼저 물어봐요
+  function useOwn(yes) {
+    if (!yes && /Android|iPhone|iPad|Mobile/i.test(UA) && !S.store.get('qa_asr_got')) { stop(); return alertBar('이 브라우저의 음성 인식이 응답하지 않아요. 인터넷을 확인하고 다시 눌러 보시거나, <button type="button" class="tk-out" data-own>사이트가 직접 받아 적기</button>를 눌러 주세요 (처음 한 번 약 150MB를 받아요. 와이파이에서 권해요).'); }
+    own = true; S.store.set('qa_asr', 'own'); S.toast('이 브라우저의 음성 인식이 응답하지 않아서, 사이트가 직접 받아 적을게요'); start(mode); }
+  if (OWN) QASR.onprogress = (pct, mb) => { if (pct === null && run) S.store.set('qa_asr_got', '1'); if (!run && pct !== null) return; alertBar(pct === null ? '' : pct >= 99 ? '거의 다 됐어요. 음성 인식을 켜는 중이에요… 지금부터 하는 말도 놓치지 않고 받아 적어요.' : `음성 인식을 준비하고 있어요 <b>${pct}%</b> · 자료 약 ${mb}MB를 처음 한 번만 받아요. 와이파이에서 미리 받아 두시면 좋아요.`); };
   function start(m) {
     if (!CAN) return; clearTimeout(deaf); hush(); if (!cap) cap = newCap();
-    mode = m; run = true; skip = false; interim = interimKo = ''; lastWords = 0; const old = rec; rec = null; try { old && old.abort(); } catch (e) {}
+    mode = m; run = true; skip = false; carry = null; interim = interimKo = ''; lastWords = 0; const old = rec; rec = null; try { old && old.abort(); } catch (e) {}
     rec = make(); try { rec.start(); } catch (e) { run = false; } alertBar(''); paintNow();
     if (m === 'en') localTr('en', 'ko'); else localTr('ko', 'en');
     navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {});
@@ -269,7 +272,7 @@
   async function saveMeet(btn) {
     const b = $('#tkSave'), title = ($('[name=title]', b).value.trim() || '현장 대화').slice(0, 80); btn.disabled = true; btn.textContent = '저장하는 중…';
     let ok = true;
-    for (const p of build(title)) { const r = await S.call({ date: ymd(cap.at), start: hm(cap.at), end: hm(cap.lines[cap.lines.length - 1].t), title: p.title, summary: p.summary }, 40000); if (!r || !r.ok) { ok = false; break; } }
+    for (const p of build(title)) { const r = await S.call({ cid: `m${cap.at.toString(36)}-${hash(p.title + p.summary).toString(36)}`, date: ymd(cap.at), start: hm(cap.at), end: hm(cap.lines[cap.lines.length - 1].t), title: p.title, summary: p.summary }, 40000); if (!r || !r.ok) { ok = false; break; } }
     btn.disabled = false; btn.textContent = '회의내용에 올리기';
     if (!ok) return S.toast('저장하지 못했어요. 기록은 이 휴대폰에 그대로 있으니 잠시 뒤 다시 눌러 주세요');
     cap.saved = Date.now(); keep(); b.classList.remove('show'); S.toast('회의내용에 올렸어요 📝 「회의」 메뉴에서 볼 수 있어요');
@@ -314,6 +317,7 @@
       if (h('[data-listen]')) return wantListen();
       if (h('[data-typ]')) { const f = $('#tkTyp'); f.hidden = !f.hidden; if (!f.hidden) $('input', f).focus(); return; }
       if (h('[data-eng]')) { own = !own; S.store.set('qa_asr', own ? 'own' : ''); const on = run; if (on) stop(); paintCap(); if (on) start('en'); else S.toast(own ? '사이트가 직접 받아 적는 방식으로 바꿨어요' : '브라우저의 음성 인식으로 바꿨어요'); return; }
+      if (h('[data-own]')) return useOwn(true);
       if (h('[data-speak]')) { if (run && mode === 'ko') return stop(); if (own) { const f = $('#tkTyp'); f.hidden = false; return $('input', f).focus(); } resume = run && mode === 'en'; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e2) {} return start('ko'); }
       if ((b = h('[data-fs]'))) { big = Math.max(16, Math.min(44, big + +b.dataset.fs)); S.store.set('qa_cap', big); $('#tkCap').style.setProperty('--fs', big + 'px'); return bottom(true); }
       if ((b = h('[data-re]'))) { const l = cap.lines[+b.dataset.re]; b.textContent = '번역하는 중…'; l.ko = await tr(l.en, 'en', 'ko') || ''; l.bad = !l.ko; keep(); return redraw(+b.dataset.re); }
@@ -321,7 +325,7 @@
       if ((b = h('[data-new]'))) { if (!cap.saved && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = '저장 안 한 기록이 지워져요. 한 번 더 누르기'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '새로 시작'; } }, 4000); return; } stop(); cap = null; S.store.set(KEEP, ''); return paintCap(); }
       if (h('[data-out]')) { if (/KAKAOTALK/i.test(UA)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); else copy(location.href, '주소를 복사했어요. 크롬이나 사파리에 붙여 넣어 주세요'); }
     });
-    root.addEventListener('change', (e) => { if (e.target.id === 'tkMine') { mineOnly = e.target.checked; if (mineOnly && !S.getName()) S.askName().then(paintAsk); else paintAsk(); } });
+    root.addEventListener('change', (e) => { if (e.target.id === 'tkMine') { mineOnly = e.target.checked; if (mineOnly && !S.getName()) S.askName().then(() => { mineOnly = !!S.getName(); paintAsk(); }); else paintAsk(); } });
     // 받아쓰기로 한국어를 말하는 동안에는 자막을 잠시 쉬어요
     let held = false, sent = false;
     root.addEventListener('focusin', (e) => { if (e.target.closest('#tkTyp') && own && run) { held = true; stop(true); } });
@@ -358,6 +362,6 @@
     if (!built) { built = true; loadCap(); build0(); loadQs(); }
     paint();
   }
-  function exit() { document.body.classList.remove('mode-talk'); active = false; if (run) stop(); hush(); $('#tkBar').hidden = true; hide(); }
+  function exit() { document.body.classList.remove('mode-talk'); active = false; if (run) stop(); hush(); $('#tkBar').hidden = true; hide(); $('#tkOk').classList.remove('show'); $('#tkSave').classList.remove('show'); }
   window.QTALK = { enter, exit };
 })();

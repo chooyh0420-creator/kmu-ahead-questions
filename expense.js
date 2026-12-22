@@ -74,17 +74,14 @@
 
   async function load() {
     const r = await S.read(S.TAB.exp, null, 'ID');
-    const live = $('#exLive');
-    if (r === null) { live.textContent = '연결이 잠시 불안정해요 · Retrying'; live.parentElement.classList.add('err'); loaded = true; return paint(); }
-    live.parentElement.classList.remove('err');
+    S.live($('#exLive'), r); if (r === null) { loaded = true; return paint(); }
     const map = new Map(r.filter(x => x[0]).map(x => [x[0], toObj(x)]));
     overlay.forEach((o, id) => {
       const s = map.get(id);
-      if (Date.now() - o.t > 60000 || (o.x ? (s && s.mod >= o.x.mod) : !s)) return overlay.delete(id);
+      if ((!r.stale && Date.now() - o.t > 60000) || (o.x ? (s && s.mod >= o.x.mod) : !s)) return overlay.delete(id);
       if (o.x) map.set(id, o.x); else map.delete(id);
     });
     rows = [...map.values()]; loaded = true; sortRows();
-    live.textContent = `실시간 연동 · Live ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`;
     paint(); fillRates();
   }
   const sortRows = () => rows.sort((a, b) => String(b.date).localeCompare(a.date) || String(b.at).localeCompare(a.at));

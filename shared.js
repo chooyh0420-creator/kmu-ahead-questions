@@ -45,8 +45,21 @@
       return rows.filter(x => x.some(c => c !== ''));
     } catch (e) { return null; } finally { clearTimeout(t); }
   }
+  // 마지막으로 잘 읽은 내용을 기기에 남겨 두고, 인터넷이 없을 때 그 내용을 보여 줘요 (.stale = 저장해 둔 내용)
+  const fresh = new Set();
   async function read(sheet, sheetId, head) {
-    return (GID[sheet] ? await readAll(sheet, sheetId, head) : null) || readQ(sheet, sheetId, head);
+    const k = 'qa_last_' + (sheetId ? 'm_' : '') + sheet;
+    const r = (GID[sheet] ? await readAll(sheet, sheetId, head) : null) || await readQ(sheet, sheetId, head);
+    if (r) { fresh.add(k); if (r.length) store.set(k, JSON.stringify(r)); return r; }
+    if (fresh.has(k)) return null;
+    try { const c = JSON.parse(store.get(k) || 'null'); if (c) { c.stale = true; return c; } } catch (e) {}
+    return null;
+  }
+  // '실시간 연동' 표시. r: 읽은 결과(null=실패)
+  function live(el, r) {
+    if (!el) return;
+    el.textContent = r === null ? (navigator.onLine ? '연결이 잠시 불안정해요 · Retrying' : '인터넷이 없어요 · Offline') : r.stale ? '인터넷이 없어서 저장해 둔 내용이에요 · Offline' : `실시간 연동 · Live ${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`;
+    el.parentElement.classList.toggle('err', r === null || !!r.stale);
   }
   function readQ(sheet, sheetId, head) {
     return new Promise((resolve) => {
@@ -74,6 +87,16 @@
       await fetch(SAVE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e) }; }
+  }
+
+  // 화면을 닫거나 다른 앱으로 넘어갈 때 마지막으로 한 번 보내기 (못 가도 기기에 남아 있어서 다음에 다시 보내요)
+  const beacon = (data) => { try { return navigator.sendBeacon(SAVE_URL, new Blob([JSON.stringify(data)], { type: 'text/plain;charset=utf-8' })); } catch (e) { return false; } };
+
+  /* ── 기기 보관함 (IndexedDB): 못 올린 사진처럼 큰 것 ── */
+  function box(name) {
+    const open = () => new Promise((res, rej) => { const o = indexedDB.open(name, 1); o.onupgradeneeded = () => o.result.createObjectStore('q', { keyPath: 'id' }); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+    const run = async (mode, fn) => { try { const d = await open(); return await new Promise((res, rej) => { const t = d.transaction('q', mode), r = fn(t.objectStore('q')); t.oncomplete = () => { d.close(); res(r && r.result); }; t.onerror = t.onabort = () => { d.close(); rej(t.error); }; }); } catch (e) { return null; } };
+    return { put: (x) => run('readwrite', s => s.put(x)), del: (id) => run('readwrite', s => s.delete(id)), all: async () => (await run('readonly', s => s.getAll())) || [] };
   }
 
   /* ── 보내고 결과까지 받기 · POST and read the reply (영수증 인식 결과) ── */
@@ -141,6 +164,7 @@
     modal.querySelectorAll('.idm-chips button').forEach(b => b.classList.toggle('on', b.dataset.n === name));
     modal.querySelector('input').value = NAMES.includes(name) ? '' : name;
     modal.classList.add('show'); modal.setAttribute('aria-hidden', 'false');
+    if (pending) pending(null);            // 앞서 기다리던 쪽은 '안 고름'으로 마무리
     return new Promise(r => { pending = r; });
   }
   const ensureName = async () => getName() || await askName();
@@ -155,5 +179,5 @@
     const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate();
   };
 
-  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, post, call, ask, toast, askName, ensureName, ago, cleanName };
+  window.QSHARE = { SHEET_ID, TAB, NAMES, esc, store, getName, setName, onName, read, live, box, beacon, post, call, ask, toast, askName, ensureName, ago, cleanName };
 })();

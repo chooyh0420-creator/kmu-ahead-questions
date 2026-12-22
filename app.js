@@ -172,6 +172,7 @@
   });
 
   /* ── 데이터 · Data (Google Sheets JSONP) ───────── */
+  const KEEP = 'qa_last_web';
   function load() {
     return new Promise((resolve, reject) => {
       const cb = '__q' + Date.now();
@@ -224,6 +225,7 @@
     try {
       const table = await load();
       const next = parse(table);
+      try { if (next.length) localStorage.setItem(KEEP, JSON.stringify(next)); } catch (e) {}
       const fresh = next.filter(r => !seen.has(r.id));
       rows = next;
       if (!firstLoad && fresh.length) toast(`새 질문 ${fresh.length}개가 올라왔어요 ✨ · ${fresh.length} new question${fresh.length > 1 ? 's' : ''}`);
@@ -238,6 +240,9 @@
     } catch (e) {
       live.classList.add('err');
       $('#liveText').textContent = '시트 연결을 다시 시도하는 중 · Reconnecting…';
+      // 인터넷이 없을 때는 이 기기에 저장해 둔 질문을 보여 줘요
+      if (!rows.length) { try { const old = JSON.parse(localStorage.getItem(KEEP) || '[]'); if (old.length) { rows = old; old.forEach(f => seen.add(f.id)); firstLoad = false; renderDock(); if (current) renderList(); } } catch (e2) {} }
+      if (rows.length && !navigator.onLine) $('#liveText').textContent = '인터넷이 없어서 저장해 둔 질문이에요 · Offline';
     }
   }
 
@@ -353,7 +358,8 @@
   $('#prevBtn').onclick = () => step(-1);
   $('#nextBtn').onclick = () => step(1);
   addEventListener('keydown', e => {
-    if (document.body.classList.contains('mode-schedule') || document.body.classList.contains('mode-meetings')) return;
+    // 질문 지도 화면에서만, 그리고 글자를 적고 있지 않을 때만
+    if ((window.QMODE && QMODE.get() !== 'questions') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape' && current) close();
     if (e.key === 'ArrowRight') current ? step(1) : open(INST[0].key);
     if (e.key === 'ArrowLeft') current ? step(-1) : open(INST[INST.length - 1].key);
@@ -377,5 +383,8 @@
   refresh();
   setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { lockRegion(); if (!current && !document.body.classList.contains('mode-schedule')) overview(false); }, 150); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => {
+    if (document.body.classList.contains('mode-schedule')) return dispatchEvent(new Event('qmap:resized'));   // 일정 지도는 범위가 달라서 따로 맞춰요
+    lockRegion(); if (!current) overview(false);
+  }, 150); });
 })();

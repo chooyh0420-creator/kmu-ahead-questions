@@ -153,9 +153,11 @@
     lang = b.dataset.lang; renderDoc();
   });
 
+  const KEEP = 'qa_last_meet';
   async function refresh() {
     try {
       const next = parse(await load());
+      try { if (next.length) localStorage.setItem(KEEP, JSON.stringify(next)); } catch (e2) {}
       const changed = JSON.stringify(next) !== JSON.stringify(rows);
       rows = next;
       if (!sel || !rows.some(r => r.id === sel)) sel = rows.length ? rows[rows.length - 1].id : null;
@@ -164,7 +166,9 @@
       $('#mSync').textContent = `실시간 연동 · Live sync ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
       $('#mSync').parentElement.classList.remove('err');
     } catch (e) {
-      $('#mSync').textContent = '시트 연결을 다시 시도하는 중 · Reconnecting…';
+      // 인터넷이 없을 때는 이 기기에 저장해 둔 회의내용을 보여 줘요
+      if (!rows.length) { try { const old = JSON.parse(localStorage.getItem(KEEP) || '[]'); if (old.length) { rows = old; sel = rows[rows.length - 1].id; renderList(); renderDoc(); } } catch (e2) {} }
+      $('#mSync').textContent = rows.length && !navigator.onLine ? '인터넷이 없어서 저장해 둔 내용이에요 · Offline' : '시트 연결을 다시 시도하는 중 · Reconnecting…';
       $('#mSync').parentElement.classList.add('err');
     }
   }
@@ -173,8 +177,9 @@
   /* ── 회의 추가 · Add meeting ─────────────────── */
   const modal = $('#mModal'), form = $('#mForm'), msg = $('#mMsg'), saveBtn = $('#mSave');
   const pad2 = (n) => String(n).padStart(2, '0');
+  const PH = $('#fTitle').placeholder;
   function openAdd() {
-    const t = new Date();
+    const t = new Date(); $('#fTitle').placeholder = PH;      // 지난번에 넣은 회의 제목이 남지 않게
     $('#fDate').value = `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
     $('#fStart').value = ''; $('#fEnd').value = ''; $('#fTitle').value = ''; $('#fSum').value = '';
     msg.textContent = ''; msg.classList.remove('err'); saveBtn.disabled = false;
@@ -188,7 +193,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('show')) closeAdd(); });
   const fillTitle = () => {
     if ($('#fTitle').value.trim()) return;
-    const m = $('#fSum').value.match(/^\s*#+\s*(.+)$/m); if (m) $('#fTitle').placeholder = m[1].trim();
+    const m = $('#fSum').value.match(/^\s*#+\s*(.+)$/m); $('#fTitle').placeholder = m ? m[1].trim() : PH;
   };
   $('#fSum').addEventListener('input', fillTitle);
   $('#mPaste').addEventListener('click', async () => {
@@ -201,6 +206,7 @@
     if (!summary) { msg.textContent = '요약을 붙여넣어 주세요 · Paste the summary'; msg.classList.add('err'); return; }
     const data = { date: $('#fDate').value, start: $('#fStart').value, end: $('#fEnd').value,
       title: $('#fTitle').value.trim() || $('#fTitle').placeholder.replace(/^예:.*$/, ''), summary };
+    let x = 5381; for (const c of data.date + data.title + summary) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; data.cid = 'mt-' + x.toString(36) + '-' + summary.length;      // 두 번 눌러도 한 번만 저장
     saveBtn.disabled = true; msg.classList.remove('err'); msg.textContent = '저장 중… · Saving';
     try {
       const before = rows.length;
@@ -215,7 +221,9 @@
       msg.textContent = '저장했어요! 번역이 붙는 동안 잠시만요 ✨ · Saved';
       for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 2500)); await refresh(); if (rows.length > before) break; }
       if (rows.length <= before && !readable) throw new Error('시트에서 새 회의를 찾지 못했어요');
-      sel = rows.length ? rows[rows.length - 1].id : sel; renderList(); renderDoc();
+      // 날짜가 앞선 회의를 넣어도 방금 넣은 것을 열어 줘요
+      const mine = rows.filter(r => r.ko.slice(0, 60) === summary.slice(0, 60)).pop();
+      sel = mine ? mine.id : rows.length ? rows[rows.length - 1].id : sel; renderList(); renderDoc();
       closeAdd();
     } catch (err) {
       msg.textContent = '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요 · Could not save (' + (err.message || err) + ')';
@@ -226,11 +234,11 @@
   function enter() {
     document.body.classList.add('mode-meetings');
     refresh();
-    clearInterval(timer); timer = setInterval(refresh, REFRESH_MS);
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
   }
   function exit() {
     document.body.classList.remove('mode-meetings');
-    clearInterval(timer); timer = null;
+    clearInterval(timer); timer = null; closeAdd();
   }
   window.QMEET = { enter, exit };
 })();

@@ -25,8 +25,9 @@
   const down = (id) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
 
   let rows = [], album = 'all', who = 'all', active = false, timer = 0, built = false, quota = null;
-  let pending = [];   // 올리는 중인 사진 {tmp, url, album, name, caption, state}
-  let lbIndex = -1, viewList = [];
+  let pending = [];   // 올리는 중인 사진 {id, blob, album, name, cap, …, state: up|wait|stop|sent}. 다 올라갈 때까지 기기에도 보관해요
+  const keep = S.box('qa_photos'); let sending = false, retryT = 0;
+  let lbIndex = -1, lbId = '', viewList = [];
 
   function list() {
     return rows.filter(p => (album === 'all' || p.album === album) && (who === 'all' || p.name === who));
@@ -34,15 +35,12 @@
 
   async function refresh() {
     const r = await S.read(S.TAB.photo, null, '파일ID');
-    if (r === null) { $('#phLive').textContent = '연결이 잠시 불안정해요 · Retrying'; $('#phLive').parentElement.classList.add('err'); return; }
-    $('#phLive').parentElement.classList.remove('err');
+    S.live($('#phLive'), r); if (r === null) return;
     rows = r.filter(x => x[0]).map(x => ({ id: x[0], album: x[1], name: x[2], caption: x[3], time: x[4], w: +x[5] || 0, h: +x[6] || 0, bytes: +x[7] || 0, place: x[8] || '', taken: x[9] || '' }))
       .sort((a, b) => String(b.time).localeCompare(String(a.time)));
     // 시트에 들어온 사진은 '올리는 중' 목록에서 빼기
-    const done = new Set(rows.map(p => p.name + '|' + p.album + '|' + p.bytes));
-    pending = pending.filter(p => !(p.state === 'sent' && done.has(p.name + '|' + p.album + '|' + p.bytes)) && Date.now() - p.t < 180000);
-    const t = new Date();
-    $('#phLive').textContent = `실시간 연동 · Live ${t.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}`;
+    const done = new Set(rows.map(p => p.id));
+    pending = pending.filter(p => !(p.state === 'sent' && (done.has(p.rid) || Date.now() - p.at > 180000)));
     paint();
   }
 
@@ -63,6 +61,7 @@
   }
 
   function paint() {
+    if (!built) return;
     // 앨범 칩 (사진 수)
     const cnt = {}; rows.forEach(p => { cnt[p.album] = (cnt[p.album] || 0) + 1; });
     $('#phAlbums').innerHTML = `<button data-al="all" class="${album === 'all' ? 'on' : ''}">전체 <em>${rows.length}</em></button>` +
@@ -72,13 +71,14 @@
     viewList = list();
     const pend = pending.filter(p => album === 'all' || p.album === album);
     const html = pend.map(p => `
-      <figure class="ph pend ${p.state === 'fail' ? 'fail' : ''}"><img src="${p.url}" alt=""><figcaption>${p.state === 'fail' ? '올리지 못했어요 · 다시 시도해 주세요' : (p.state === 'sent' ? '시트에 반영 중…' : '올리는 중…')}</figcaption><span class="spin"></span></figure>`).join('') +
+      <figure class="ph pend ${p.state === 'stop' || p.state === 'wait' ? 'fail' : ''}"><img src="${p.url ||= URL.createObjectURL(p.blob)}" alt=""><figcaption>${p.state === 'stop' ? '올리지 못했어요' : p.state === 'wait' ? '인터넷을 기다리는 중 · 기기에 보관했어요' : p.state === 'sent' ? '앨범에 넣는 중…' : p.state === 'up' ? '올리는 중…' : '차례를 기다리는 중'}</figcaption>${p.state === 'stop' || p.state === 'wait' ? `<div class="ph-re"><button type="button" data-reup="${esc(p.id)}">다시</button><button type="button" data-noup="${esc(p.id)}">빼기</button></div>` : '<span class="spin"></span>'}</figure>`).join('') +
       viewList.map((p, i) => `
       <figure class="ph" data-i="${i}">
         <img src="${thumb(p.id)}" alt="${esc(p.caption || albumName(p.album))}" loading="lazy" referrerpolicy="no-referrer">
         <figcaption><b>${esc(p.name)}</b>${p.caption ? ' · ' + esc(p.caption) : ''}</figcaption>
       </figure>`).join('');
     $('#phGrid').innerHTML = html || `<div class="ph-empty">📷<p>${album === 'all' ? '아직 올린 사진이 없어요. 첫 사진을 올려 주세요!' : '이 앨범에는 아직 사진이 없어요'}</p><button class="btn-main" type="button" data-up>+ 사진 올리기</button></div>`;
+    if (lbId) lbIndex = viewList.findIndex(p => p.id === lbId);      // 새 사진이 들어와도 지금 보고 있는 사진을 그대로 가리키게
     paintQuota();
   }
 
@@ -92,9 +92,10 @@
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(bmp, 0, 0, w, h);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', QUALITY));
-    const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
-    return { b64, w, h, bytes: blob.size, url: URL.createObjectURL(blob) };
+    if (!blob) throw new Error('blob');
+    return { blob, w, h };
   }
+  const toB64 = (blob) => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.onerror = j; fr.readAsDataURL(blob); });
 
   /* 사진 속 정보(찍은 시각·위치)로 방문지를 찾아요. 위치 좌표 자체는 저장하지 않고 '스탠퍼드' 같은 장소 이름만 남겨요 */
   async function exif(file) {
@@ -147,38 +148,64 @@
     const nm = await S.ensureName(); if (!nm) return;
     const al = box.querySelector('[name=al]').value, pl = stopsOf(al).length ? box.querySelector('[name=pl]').value : '', cap = box.querySelector('input[name=cap]').value.trim().slice(0, 300);
     box.classList.remove('show');
-    let okN = 0, bad = 0;
+    let n = 0, bad = 0; album = al;
     for (const f of files) {
       if (!/^image\//.test(f.type) && !/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)) { bad++; continue; }
       let s; const x = await exif(f), place = pl === 'auto' ? guess(al, x) : pl;
       try { s = await shrink(f); } catch (e) { bad++; continue; }
-      const p = { tmp: Math.random(), url: s.url, album: al, name: nm, caption: cap, bytes: s.bytes, state: 'up', t: Date.now() };
-      pending.unshift(p); paint();
-      const r = await S.post({ action: 'photo', name: nm, album: al, caption: cap, mime: 'image/jpeg', data: s.b64, w: s.w, h: s.h, place, taken: x.t ? x.t.s : '' });
-      p.state = r.ok ? 'sent' : 'fail'; if (r.ok) okN++; paint();
+      const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), blob: s.blob, w: s.w, h: s.h, album: al, name: nm, caption: cap, place, taken: x.t ? x.t.s : '', t: Date.now(), tries: 0 };
+      await keep.put(p); pending.push(p); n++; paint(); flush();
     }
     if (bad) S.toast(`${bad}장은 이 기기에서 열 수 없는 형식이라 건너뛰었어요 (JPG로 바꿔 올려 주세요)`);
-    else if (okN) S.toast(`${okN}장을 보냈어요! 잠시 뒤 앨범에 보여요 📸`);
-    if (okN) { album = al; setTimeout(refresh, 4000); setTimeout(refresh, 12000); setTimeout(loadQuota, 15000); }
+    else if (n) S.toast(`${n}장을 올리고 있어요. 다른 메뉴를 봐도 계속 올라가요 📸`);
   }
+  const strip = ({ id, blob, w, h, album, name, caption, place, taken, t, tries }) => ({ id, blob, w, h, album, name, caption, place, taken, t, tries });
+  // 한 장씩 차례로. 결과를 확인하고, 실패하면 보관했다가 다시 보내요 (같은 사진이 두 번 올라가지 않게 id로 확인)
+  async function flush() {
+    if (sending) return; sending = true; clearTimeout(retryT); let ok = 0;
+    try {
+      for (let p; (p = pending.find(x => !x.state));) {
+        p.state = 'up'; paint();
+        const r = await S.call({ action: 'photo', cid: p.id, name: p.name, album: p.album, caption: p.caption, mime: 'image/jpeg', data: await toB64(p.blob), w: p.w, h: p.h, place: p.place, taken: p.taken }, 90000);
+        if (r && r.ok) { p.state = 'sent'; p.rid = r.id; p.at = Date.now(); ok++; await keep.del(p.id); }
+        else { p.tries++; p.state = r && p.tries >= 3 ? 'stop' : 'wait'; await keep.put(strip(p)); if (!r) pending.forEach(x => { if (!x.state) x.state = 'wait'; }); }
+        paint();
+      }
+    } finally { sending = false; }
+    if (ok) { if (active) refresh(); setTimeout(() => active && refresh(), 8000); if (active) setTimeout(loadQuota, 9000); S.toast(`사진 ${ok}장을 앨범에 올렸어요 📸`); }
+    if (pending.some(x => x.state === 'wait')) retryT = setTimeout(again, 30000);
+  }
+  const again = () => { pending.forEach(x => { if (x.state === 'wait') x.state = ''; }); flush(); };
+  addEventListener('online', again);
+  setTimeout(async () => { const a = await keep.all(); if (!a.length) return; const have = new Set(pending.map(x => x.id)); pending = a.filter(x => !have.has(x.id)).concat(pending); S.toast(`지난번에 못 올린 사진 ${a.length}장을 이어서 올릴게요`); paint(); flush(); }, 2500);
 
   /* ── 크게 보기 · lightbox ── */
   function openLb(i) {
-    lbIndex = i; const p = viewList[i]; if (!p) return;
+    const p = viewList[i]; if (!p) return; lbIndex = i; lbId = p.id;
     const lb = $('#phLb');
     lb.querySelector('img').src = big(p.id);
     lb.querySelector('.lb-cap').innerHTML = `<b>${esc(p.name)}</b> · ${esc(albumName(p.album))}${p.place && window.QSCHED?.P?.[p.place] ? ' · 📍' + esc(window.QSCHED.P[p.place].ko) : ''}${p.caption ? `<br>${esc(p.caption)}` : ''}<small>${esc(S.ago(p.time))}</small>`;
     lb.querySelector('[data-dl]').href = down(p.id);
     lb.querySelector('[data-del]').hidden = p.name !== S.getName();
+    // 내가 올린 사진은 장소를 나중에 고칠 수 있어요 (여정 영상에서 그 장소에 펼쳐져요)
+    const ks = p.name === S.getName() ? stopsOf(p.album) : [], sel = lb.querySelector('[data-place]'); sel.hidden = !ks.length;
+    sel.innerHTML = `<option value="">📍 장소 정하기</option>` + ks.map(k => `<option value="${k}" ${k === p.place ? 'selected' : ''}>📍 ${esc(window.QSCHED.P[k].ko)}</option>`).join('');
     lb.querySelector('.lb-n').textContent = `${i + 1} / ${viewList.length}`;
     lb.classList.add('show');
   }
-  const closeLb = () => { $('#phLb').classList.remove('show'); lbIndex = -1; };
+  const closeLb = () => { $('#phLb').classList.remove('show'); lbIndex = -1; lbId = ''; };
+  async function setPlace(k) {
+    const p = rows.find(x => x.id === lbId); if (!p) return; const old = p.place; p.place = k;
+    const r = await S.call({ action: 'photoplace', id: p.id, name: S.getName(), place: k }, 40000);
+    if (!r || !r.ok) { p.place = old; S.toast('장소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요'); } else S.toast(k ? '장소를 바꿨어요 📍' : '장소를 비웠어요');
+    if (lbId === p.id && lbIndex >= 0) openLb(lbIndex);
+  }
   const stepLb = (d) => { if (lbIndex < 0 || !viewList.length) return; openLb((lbIndex + d + viewList.length) % viewList.length); };
   async function delCur() {
-    const p = viewList[lbIndex]; if (!p) return;
+    const p = rows.find(x => x.id === lbId); if (!p) return;
     if (!confirm('이 사진을 지울까요? 드라이브 휴지통으로 옮겨져요.')) return;
-    await S.post({ action: 'photodel', id: p.id, name: S.getName() });
+    const r = await S.call({ action: 'photodel', id: p.id, name: S.getName() }, 40000);
+    if (!r || !r.ok) return S.toast(r && r.error === 'owner' ? '올린 사람만 지울 수 있어요' : '지우지 못했어요. 인터넷을 확인하고 다시 해 주세요');
     rows = rows.filter(x => x.id !== p.id); closeLb(); paint(); S.toast('지웠어요');
     setTimeout(refresh, 5000);
   }
@@ -224,7 +251,7 @@
         <button class="lb-nav l" type="button" data-prev aria-label="이전">‹</button>
         <img alt="" referrerpolicy="no-referrer">
         <button class="lb-nav r" type="button" data-next aria-label="다음">›</button>
-        <div class="lb-bot"><div class="lb-cap"></div><div class="lb-act"><span class="lb-n"></span><a data-dl target="_blank" rel="noopener">⬇ 내려받기</a><button type="button" data-del>🗑 지우기</button></div></div>
+        <div class="lb-bot"><div class="lb-cap"></div><div class="lb-act"><span class="lb-n"></span><select data-place aria-label="장소" hidden></select><a data-dl target="_blank" rel="noopener">⬇ 내려받기</a><button type="button" data-del>🗑 지우기</button></div></div>
       </div>`;
     const paintMe = () => { const n = S.getName(); $('#phMe').innerHTML = n ? `나 <b>${esc(n)}</b> <i>✎</i>` : '이름 정하기 <i>✎</i>'; };
     root.addEventListener('click', async (e) => {
@@ -236,12 +263,15 @@
       if (t.closest('#phMe')) return S.askName();
       if (t.closest('[data-cancel]') || t === $('#phUp')) return $('#phUp').classList.remove('show');
       if (t.closest('[data-go]')) return doUpload();
+      const re = t.closest('[data-reup]'); if (re) { const p = pending.find(x => x.id === re.dataset.reup); if (p) { p.state = ''; p.tries = 0; again(); } return; }
+      const no = t.closest('[data-noup]'); if (no) { pending = pending.filter(x => x.id !== no.dataset.noup); await keep.del(no.dataset.noup); return paint(); }
       if (t.closest('[data-x]') || t === $('#phLb')) return closeLb();
       if (t.closest('[data-prev]')) return stepLb(-1);
       if (t.closest('[data-next]')) return stepLb(1);
       if (t.closest('[data-del]')) return delCur();
     });
     $('#phUp [name=al]').addEventListener('change', placeOpts);
+    $('#phLb [data-place]').addEventListener('change', (e) => setPlace(e.target.value));
     $('#phWho').addEventListener('change', (e) => { who = e.target.value; paint(); });
     $('#phFile').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) openUpload(fs); });
     addEventListener('keydown', (e) => {
@@ -256,10 +286,10 @@
 
   function enter() {
     document.body.classList.add('mode-photos'); active = true;
-    if (!built) { build(); built = true; }
+    if (!built) { build(); built = true; paint(); }
     refresh(); loadQuota();
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
   }
-  function exit() { document.body.classList.remove('mode-photos'); active = false; clearInterval(timer); closeLb(); }
+  function exit() { document.body.classList.remove('mode-photos'); active = false; clearInterval(timer); closeLb(); $('#phUp').classList.remove('show'); }
   window.QPHOTOS = { enter, exit };
 })();

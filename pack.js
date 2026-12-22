@@ -79,34 +79,36 @@
   const loadLocal = () => { try { return norm(JSON.parse(S.store.get(key()) || '{}')); } catch (e) { return norm({}); } };
   const union = (a, b) => ({ c: [...new Set([...a.c, ...b.c])], p: [...a.p, ...b.p.filter(x => !a.p.some(y => y.t === x.t))] });
 
+  // 아직 시트에 못 올린 내용이 있는지 이름별로 기억해요 → 인터넷이 끊긴 동안 체크한 것도 잃어버리지 않아요
+  const dkey = (n) => 'qa_pack_dirty_' + n, isDirty = () => !!S.getName() && S.store.get(dkey(S.getName())) === '1';
+  let told = false;
   function persist() {
     lastEdit = Date.now();
     S.store.set(key(), JSON.stringify(mine));
     if (!S.getName()) return;
-    clearTimeout(saveT);
-    saveT = setTimeout(async () => {
-      saveT = null;
-      const r = await S.post({ action: 'pack', name: S.getName(), data: mine });
-      if (!r.ok) S.toast('저장하지 못했어요. 인터넷을 확인해 주세요');
-    }, 1200);
+    S.store.set(dkey(S.getName()), '1');
+    clearTimeout(saveT); saveT = setTimeout(push, 1200);
+  }
+  async function push() {
+    const n = S.getName(), sent = JSON.stringify(mine); saveT = null; if (!n) return;
+    const r = await S.call({ action: 'pack', name: n, data: JSON.parse(sent) }, 40000);
+    if (r && r.ok) { if (S.store.get('qa_pack_' + n) === sent) S.store.set(dkey(n), ''); told = false; }
+    else if (!told) { told = true; S.toast('지금은 이 기기에만 저장했어요. 인터넷이 연결되면 자동으로 올릴게요'); }
   }
 
   async function refresh() {
     const rows = await S.read(S.TAB.pack);
-    if (!rows) { setLive(false); return; }
+    S.live($('#kLive'), rows); if (!rows) return;
     const o = {}; const me = S.getName();
     rows.forEach(r => { if (!r[0]) return; let d; try { d = norm(JSON.parse(r[1] || '{}')); } catch (e) { return; } o[r[0]] = { d, at: r[2] || '' }; });
     others = Object.fromEntries(Object.entries(o).filter(([n]) => n !== me));
-    if (me && o[me] && !saveT && Date.now() - lastEdit > 10000) {
+    if (rows.stale) return paintOthers();
+    if (isDirty()) { if (!saveT && Date.now() - lastEdit > 5000) push(); }      // 못 올린 내용이 있으면 덮어쓰지 않고 다시 올려요
+    else if (me && o[me] && !saveT && Date.now() - lastEdit > 10000) {
       const sj = JSON.stringify(o[me].d);
       if (sj !== JSON.stringify(mine)) { mine = o[me].d; S.store.set(key(), JSON.stringify(mine)); paintMine(); }
     }
-    setLive(true); paintOthers();
-  }
-  function setLive(ok) {
-    const t = $('#kLive'); if (!t) return;
-    t.textContent = ok ? '실시간 연동 · Live ' + new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '연결 확인 중… · Reconnecting';
-    t.parentElement.classList.toggle('err', !ok);
+    paintOthers();
   }
 
   /* ── 그리기 ── */
@@ -242,15 +244,19 @@
   async function onNameChange(n) {
     const wasAnon = !prevName; prevName = n; paintMe();
     const local = loadLocal();
-    if (wasAnon && n) { /* 이름 없이 체크해 둔 것을 새 이름으로 이어받기 */ const anon = (() => { try { return norm(JSON.parse(S.store.get('qa_pack_') || '{}')); } catch (e) { return norm({}); } })(); mine = union(local, anon); }
-    else mine = local;
+    let anon = null;
+    if (wasAnon && n) { /* 이름 없이 체크해 둔 것을 새 이름으로 이어받기 */ try { anon = norm(JSON.parse(S.store.get('qa_pack_') || '{}')); } catch (e) {} if (anon && !anon.c.length && !anon.p.length) anon = null; }
+    mine = anon ? union(local, anon) : local;
     paintMine(); paintOthers();
     if (!n) return refresh();
     const rows = await S.read(S.TAB.pack);
     if (S.getName() !== n) return;      // 그사이 이름을 또 바꿨으면 그만
-    const r = rows && rows.find(x => x[0] === n);
-    if (r) { try { mine = union(norm(JSON.parse(r[1] || '{}')), mine); } catch (e) {} }
-    paintMine(); persist();
+    const r = rows && !rows.stale && rows.find(x => x[0] === n);
+    // 시트에 있는 내용이 기준이에요. 이 기기에서 못 올린 것이나 이름 없이 체크한 것이 있을 때만 합쳐요 (예전 기록 때문에 지운 짐이 되살아나지 않게)
+    let up = !!anon || isDirty();
+    if (r) { try { const sv = norm(JSON.parse(r[1] || '{}')); mine = up ? union(sv, mine) : sv; } catch (e) {} } else if (rows && !rows.stale && (mine.c.length || mine.p.length)) up = true;
+    if (anon) S.store.set('qa_pack_', '');
+    S.store.set(key(), JSON.stringify(mine)); paintMine(); if (up) persist();
     refresh();
   }
 
@@ -259,12 +265,9 @@
     if (!built) { build(); built = true; }
     $('#pack').scrollTop = 0;
     refresh(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
-    if (S.getName()) onNameChangeSilent();
   }
-  async function onNameChangeSilent() { /* 처음 들어올 때, 시트에 있는 내 기록을 불러와 합치기 */
-    const n = S.getName(); const rows = await S.read(S.TAB.pack); const r = rows && rows.find(x => x[0] === n);
-    if (r && !saveT && Date.now() - lastEdit > 10000) { try { mine = union(norm(JSON.parse(r[1] || '{}')), mine); S.store.set(key(), JSON.stringify(mine)); paintMine(); } catch (e) {} }
-  }
+  addEventListener('online', () => { if (isDirty()) push(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveT && S.getName()) S.beacon({ action: 'pack', name: S.getName(), data: mine }); });
   function exit() { document.body.classList.remove('mode-packing'); clearInterval(timer); }
   window.QPACK = { enter, exit };
 })();

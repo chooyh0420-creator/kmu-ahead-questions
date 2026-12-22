@@ -159,17 +159,12 @@
   /* ── 시트 읽기 ── */
   async function refresh() {
     const [l, c] = await Promise.all([S.read(S.TAB.like), S.read(S.TAB.cmt)]);
-    if (l === null && c === null) { setLive(false); return; }
+    S.live($('#pLive'), l === null ? c : l); if (l === null && c === null) return;
     if (l) { const m = {}; l.forEach(r => { if (r[0] && r[1]) (m[r[0]] = m[r[0]] || []).push(r[1]); }); srv.likes = m;
       for (const [k, v] of pendL) { const i = k.indexOf('|'); const has = (m[k.slice(0, i)] || []).includes(k.slice(i + 1)); if (has === v.on) pendL.delete(k); } }
     if (c) { srv.cmts = c.filter(r => r[0] && r[2]).map(r => ({ place: r[0], name: r[1], text: r[2], time: r[3] }));
       pendC = pendC.filter(x => Date.now() - x.t < 60000 && !srv.cmts.some(b => b.place === x.place && b.name === x.name && b.text === x.text)); }
-    setLive(true); paintAll();
-  }
-  function setLive(ok) {
-    const t = $('#pLive'); if (!t) return;
-    t.textContent = ok ? '실시간 연동 · Live ' + new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '연결 확인 중… · Reconnecting';
-    t.parentElement.classList.toggle('err', !ok);
+    paintAll();
   }
 
   /* ── 화면 그리기 ── */
@@ -214,7 +209,7 @@
     const list = cmtList(id), open = expanded.has(id), shown = open ? list : list.slice(-2);
     el.querySelector('[data-cmts]').innerHTML =
       (list.length > 2 ? `<button type="button" class="more" data-more>${open ? '댓글 접기' : `댓글 ${list.length}개 모두 보기`}</button>` : '') +
-      shown.map(c => `<p class="cm"><b>${esc(c.name || '익명')}</b> ${esc(c.text)} <time>${esc(S.ago(c.time))}</time></p>`).join('');
+      shown.map(c => `<p class="cm"><b>${esc(c.name || '익명')}</b> ${esc(c.text)} <time>${esc(S.ago(c.time))}</time>${c.name === me && !c.t ? ` <button type="button" class="cx" data-cdel="${esc(c.time)}">지우기</button>` : ''}</p>`).join('');
   }
   function paintRank() {
     const box = $('#pRank'); if (!box) return;
@@ -240,8 +235,8 @@
     if (forceOn === true && likeSet(id).has(me)) return;
     pendL.set(id + '|' + me, { on, t: Date.now() });
     paintPost(id); paintRank();
-    const r = await S.post({ action: 'like', place: id, name: me, on });
-    if (!r.ok) { pendL.delete(id + '|' + me); paintPost(id); paintRank(); S.toast('저장하지 못했어요. 인터넷을 확인해 주세요'); return; }
+    const r = await S.call({ action: 'like', place: id, name: me, on }, 40000);
+    if (!r || !r.ok) { pendL.delete(id + '|' + me); paintPost(id); paintRank(); S.toast('저장하지 못했어요. 인터넷을 확인해 주세요'); return; }
     setTimeout(refresh, 3000); setTimeout(refresh, 9000);
   }
   async function addComment(id, input) {
@@ -249,12 +244,18 @@
     const me = await S.ensureName(); if (!me) return;
     const c = { place: id, name: me, text: text.slice(0, 300), time: new Date().toISOString(), t: Date.now() };
     pendC.push(c); input.value = ''; expanded.add(id); paintPost(id);
-    const r = await S.post({ action: 'comment', place: id, name: me, text: c.text });
-    if (!r.ok) { pendC = pendC.filter(x => x !== c); paintPost(id); input.value = c.text; S.toast('저장하지 못했어요. 인터넷을 확인해 주세요'); return; }
+    const r = await S.call({ action: 'comment', cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), place: id, name: me, text: c.text }, 40000);
+    if (!r || !r.ok) { pendC = pendC.filter(x => x !== c); paintPost(id); input.value = c.text; S.toast('저장하지 못했어요. 인터넷을 확인해 주세요'); return; }
     setTimeout(refresh, 3000); setTimeout(refresh, 9000);
   }
+  async function delComment(id, time, btn) {
+    if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = '한 번 더 누르면 지워요'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = '지우기'; } }, 4000); return; }
+    btn.disabled = true; const r = await S.call({ action: 'commentdel', place: id, name: S.getName(), time }, 40000);
+    if (!r || !r.ok) { btn.disabled = false; return S.toast('지우지 못했어요. 잠시 뒤 다시 눌러 주세요'); }
+    srv.cmts = srv.cmts.filter(c => !(c.place === id && c.time === time && c.name === S.getName())); paintPost(id); S.toast('댓글을 지웠어요');
+  }
   function goTo(id) {
-    if (area !== 'all' && BYID[id].area !== area) { area = 'all'; paintBar(); renderFeed(); }
+    if (!document.getElementById('post-' + id)) { area = 'all'; paintBar(); renderFeed(); }
     const el = document.getElementById('post-' + id); if (!el) return;
     const root = $('#places'); root.scrollTo({ top: el.offsetTop - 72, behavior: 'smooth' });
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
@@ -296,6 +297,7 @@
       const t = e.target;
       const like = t.closest('[data-like]'); if (like) return toggleLike(like.closest('.post').dataset.id);
       const cf = t.closest('[data-cfocus]'); if (cf) return cf.closest('.post').querySelector('.post-add input').focus();
+      const cx = t.closest('[data-cdel]'); if (cx) return delComment(cx.closest('.post').dataset.id, cx.dataset.cdel, cx);
       const more = t.closest('[data-more]'); if (more) { const id = more.closest('.post').dataset.id; expanded.has(id) ? expanded.delete(id) : expanded.add(id); return paintPost(id); }
       const go = t.closest('[data-go]'); if (go) return goTo(go.dataset.go);
       const s = t.closest('#pSort button'); if (s) { sort = s.dataset.s; paintBar(); return renderFeed(); }
