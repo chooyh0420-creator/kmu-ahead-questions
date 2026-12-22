@@ -1,9 +1,8 @@
 /* 음성 인식 일꾼 · 이 기기 안에서 말소리를 글자로 바꿔요 (소리는 밖으로 나가지 않아요)
-   영어: Moonshine Base (MIT) / 한국어: Whisper Small (Apache-2.0) / 말소리 구분: Silero VAD (MIT) */
+   영어: Moonshine Base (MIT) / 말소리 구분: Silero VAD (MIT) */
 import { AutoModel, Tensor, pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 const MODELS = {
-  en: { id: 'onnx-community/moonshine-base-ONNX', gpu: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, cpu: { encoder_model: 'fp32', decoder_model_merged: 'q8' }, mb: { gpu: 154, cpu: 123 } },
-  ko: { id: 'onnx-community/whisper-small', gpu: { encoder_model: 'q4', decoder_model_merged: 'q4' }, cpu: { encoder_model: 'q8', decoder_model_merged: 'q8' }, mb: { gpu: 300, cpu: 249 }, opt: { language: 'ko', task: 'transcribe' } }
+  en: { id: 'onnx-community/moonshine-base-ONNX', gpu: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, cpu: { encoder_model: 'fp32', decoder_model_merged: 'q8' }, mb: { gpu: 154, cpu: 123 } }
 };
 let vad = null, state = null, sr = null, pipe = null, M = null, dev = 'cpu', chain = Promise.resolve();
 const reset = () => { state = new Tensor('float32', new Float32Array(256), [2, 1, 128]); };

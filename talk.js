@@ -12,7 +12,7 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, OWN = window.QASR?.supported, CAN = SR || OWN;
   // 크롬·엣지·사파리·삼성 인터넷만 브라우저 음성 인식을 쓸 수 있어요. 그 밖의 브라우저(Aside, 웨일, 브레이브 등)는 기능이 있는 척만 해서, 사이트가 직접 받아 적어요
   const BR = (navigator.userAgentData?.brands || []).map(b => b.brand).join(), FORK = /Chromium/.test(BR) && !/Google Chrome|Microsoft Edge|Samsung/.test(BR);
-  let own = !!OWN && (!SR || FORK || S.store.get('qa_asr') === 'own'), phase = '';
+  let own = !!OWN && (!SR || FORK || S.store.get('qa_asr') === 'own');
   const pad = (n) => String(n).padStart(2, '0'), hm = (t) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const hash = (s) => { let x = 5381; for (const c of String(s).replace(/\s+/g, '')) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; };
@@ -137,9 +137,9 @@
     const has = cap && cap.lines.length, L = cap ? cap.lines : [];
     $('#tkBody').innerHTML = `
       ${!CAN ? `<p class="ex-warn">이 브라우저에서는 자막을 켤 수 없어요. 안드로이드는 <b>크롬</b>, 아이폰은 <b>사파리</b>로 열어 주세요.</p>` : ''}
-      <div class="tk-cap" id="tkCap" style="--fs:${big}px">${has ? L.map(line).join('') : `<div class="tk-guide"><b>상대방이 영어로 말하면 한국어 자막이 떠요</b><p>휴대폰을 말하는 분 가까이에 두면 더 잘 알아들어요.<br>아래 「내가 말하기」를 누르면 한국어를 영어로 바꿔서 읽어 줘요.</p></div>`}
+      <div class="tk-cap" id="tkCap" style="--fs:${big}px">${has ? L.map(line).join('') : `<div class="tk-guide"><b>상대방이 영어로 말하면 한국어 자막이 떠요</b><p>휴대폰을 말하는 분 가까이에 두면 더 잘 알아들어요.<br>아래 「내가 말하기」를 누르면 한국어를 영어로 바꿔서 읽어 줘요.</p>${own ? '<p>처음 한 번은 준비하는 데 잠깐 걸려요. 그다음부터는 바로 켜져요.</p>' : ''}</div>`}
         <div class="tk-now" id="tkNow" hidden></div></div>
-      <div class="tk-tools"><button type="button" data-fs="-2">가 작게</button><button type="button" data-fs="2">가 크게</button><button type="button" data-typ>⌨️ 적어서 말하기</button>${SR && OWN && !FORK ? `<button type="button" data-eng>${own ? '브라우저 인식으로' : '자막이 안 나와요'}</button>` : ''}${has ? '<button type="button" data-end>📝 끝내고 저장</button><button type="button" data-new>새로 시작</button>' : ''}</div><form class="tk-typ" id="tkTyp" hidden><input maxlength="400" placeholder="한국어로 적으면 영어로 읽어 줘요" enterkeyhint="send"><button type="submit">영어로 말하기</button></form>`;
+      <div class="tk-tools"><button type="button" data-fs="-2">가 작게</button><button type="button" data-fs="2">가 크게</button><button type="button" data-typ>⌨️ 적어서 말하기</button>${SR && OWN && !FORK ? `<button type="button" data-eng>${own ? '브라우저 인식으로' : '자막이 안 나와요'}</button>` : ''}${has ? '<button type="button" data-end>📝 끝내고 저장</button><button type="button" data-new>새로 시작</button>' : ''}</div><form class="tk-typ" id="tkTyp" hidden><input maxlength="400" placeholder="${own ? (/Windows/.test(UA) ? '한국어로 적거나, 윈도우키+H를 누르고 말하세요' : '한국어로 적거나, 키보드의 마이크를 누르고 말하세요') : '한국어로 적으면 영어로 읽어 줘요'}" enterkeyhint="send"><button type="submit">영어로 말하기</button></form>`;
     paintNow(); bottom(true);
   }
   function line(l, i) {
@@ -161,16 +161,19 @@
     b.hidden = tab !== 'cap' || !CAN;
     $('[data-listen]', b).innerHTML = run && mode === 'en' ? '<i class="tk-dot"></i>듣는 중 · 멈추기' : '🎧 상대방 말 듣기';
     $('[data-listen]', b).classList.toggle('on', run && mode === 'en');
-    $('[data-speak]', b).innerHTML = run && mode === 'ko' ? (phase === 'write' ? '<i class="tk-dot"></i>받아 적는 중…' : '<i class="tk-dot"></i>한국어로 말하세요') : '🗣️ 내가 말하기';
+    $('[data-speak]', b).innerHTML = run && mode === 'ko' ? '<i class="tk-dot"></i>한국어로 말하세요' : '🗣️ 내가 말하기';
     $('[data-speak]', b).classList.toggle('on', run && mode === 'ko');
   }
-  async function commit(text) {
+  let carry = null;      // 쉬지 않고 이어진 말은 앞줄에 붙여서 문장째로 번역해요
+  async function commit(text, more) {
     text = text.replace(/\s+/g, ' ').trim(); interim = ''; interimKo = ''; lastWords = 0; paintNow(); if (!text) return;
     if (mode === 'ko') return spoke(text);
-    const l = { t: Date.now(), en: text, ko: '' }; addLine(l); const i = cap.lines.length - 1, c = cap;
+    const c = cap, pl = carry && cap.lines[cap.lines.length - 1] === carry && carry.en.length + text.length < 260 ? carry : null;
+    const l = pl || { t: Date.now(), en: text, ko: '' }; if (pl) l.en = l.en.replace(/[.,…]+$/, '') + ' ' + (/^(I\b|[A-Z]{2})/.test(text) ? text : text[0].toLowerCase() + text.slice(1)); else addLine(l);
+    text = l.en; carry = more ? l : null; const i = cap.lines.indexOf(l), was = l.ko; if (pl) redraw(i);
     // 브라우저 안의 번역이 있으면 먼저 바로 보여 주고, 더 정확한 번역이 오면 바꿔요
-    if (local.enko) tr(text, 'en', 'ko', true).then(q => { if (q && !l.ko && c === cap) { l.ko = q; redraw(i); } });
-    const k = await tr(text, 'en', 'ko'); l.ko = k || l.ko; l.bad = !l.ko; if (c === cap) { keep(); redraw(i); }
+    if (local.enko) tr(text, 'en', 'ko', true).then(q => { if (q && l.en === text && l.ko === was && c === cap) { l.ko = q; redraw(i); } });
+    const k = await tr(text, 'en', 'ko'); if (l.en !== text) return; l.ko = k || l.ko; l.bad = !l.ko; if (c === cap) { keep(); redraw(i); }
   }
   async function spoke(text) {
     const back = resume; stop(true);
@@ -187,7 +190,7 @@
       if (r !== rec) return; fails = 0; clearTimeout(deaf); let tmp = '';
       for (let i = Math.max(e.resultIndex, used); i < e.results.length; i++) {
         const x = e.results[i], t = x[0].transcript;
-        if (x.isFinal) { used = i + 1; if (skip) { skip = false; continue; } commit(t); if (r !== rec) return; } else tmp += t;
+        if (x.isFinal) { used = i + 1; if (skip) { skip = false; continue; } commit(t, x.more); if (r !== rec) return; } else tmp += t;
       }
       if (skip) return;
       interim = tmp.trim(); paintNow();
@@ -209,7 +212,6 @@
       else if (e.error === 'network') { fails++; if (fails > 3) { stop(); alertBar('음성 인식 서버에 연결되지 않아요. 인터넷을 확인하고 다시 눌러 주세요.'); } }
       else if (e.error === 'audio-capture') { stop(); alertBar('마이크를 찾지 못했어요.'); }
     };
-    r.onwriting = () => { phase = 'write'; paintNow(); };
     // 말소리는 들리는데 글자가 안 오는 브라우저도 있어요
     r.onspeechstart = () => { clearTimeout(deaf); if (OWN && !own) deaf = setTimeout(() => { if (r === rec) alertBar('자막이 안 나오나요? <button type="button" class="tk-out" data-eng>다른 방식으로 듣기</button>'); }, 9000); };
     r.onend = () => {
@@ -223,16 +225,16 @@
   }
   let deaf = 0;
   function useOwn() { own = true; S.store.set('qa_asr', 'own'); S.toast('이 브라우저의 음성 인식이 응답하지 않아서, 사이트가 직접 받아 적을게요'); start(mode); }
-  if (OWN) QASR.onprogress = (pct, mb, lang) => { if (!run && pct !== null) return; alertBar(pct === null ? '' : pct >= 99 ? '거의 다 됐어요. 음성 인식을 켜는 중이에요… 지금부터 하는 말도 놓치지 않고 받아 적어요.' : `음성 인식을 준비하고 있어요 <b>${pct}%</b> · ${lang === 'ko' ? '한국어' : '영어'} 자료 약 ${mb}MB를 처음 한 번만 받아요. 와이파이에서 미리 받아 두시면 좋아요.`); };
+  if (OWN) QASR.onprogress = (pct, mb) => { if (!run && pct !== null) return; alertBar(pct === null ? '' : pct >= 99 ? '거의 다 됐어요. 음성 인식을 켜는 중이에요… 지금부터 하는 말도 놓치지 않고 받아 적어요.' : `음성 인식을 준비하고 있어요 <b>${pct}%</b> · 자료 약 ${mb}MB를 처음 한 번만 받아요. 와이파이에서 미리 받아 두시면 좋아요.`); };
   function start(m) {
-    if (!CAN) return; phase = ''; clearTimeout(deaf); hush(); if (!cap) cap = newCap();
+    if (!CAN) return; clearTimeout(deaf); hush(); if (!cap) cap = newCap();
     mode = m; run = true; skip = false; interim = interimKo = ''; lastWords = 0; const old = rec; rec = null; try { old && old.abort(); } catch (e) {}
     rec = make(); try { rec.start(); } catch (e) { run = false; } alertBar(''); paintNow();
     if (m === 'en') localTr('en', 'ko'); else localTr('ko', 'en');
     navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {});
   }
   function stop(soft) {
-    run = false; phase = ''; clearTimeout(stillT); clearTimeout(deaf); const r = rec; rec = null; try { r && r.abort(); } catch (e) {}
+    run = false; clearTimeout(stillT); clearTimeout(deaf); const r = rec; rec = null; try { r && r.abort(); } catch (e) {}
     if (interim && !soft && mode === 'en') { const t = interim; commit(t); } interim = interimKo = '';
     if (!soft) { try { wake && wake.release(); } catch (e) {} wake = null; } paintNow();
   }
@@ -308,7 +310,7 @@
       if (h('[data-listen]')) return wantListen();
       if (h('[data-typ]')) { const f = $('#tkTyp'); f.hidden = !f.hidden; if (!f.hidden) $('input', f).focus(); return; }
       if (h('[data-eng]')) { own = !own; S.store.set('qa_asr', own ? 'own' : ''); const on = run; if (on) stop(); paintCap(); if (on) start('en'); else S.toast(own ? '사이트가 직접 받아 적는 방식으로 바꿨어요' : '브라우저의 음성 인식으로 바꿨어요'); return; }
-      if (h('[data-speak]')) { if (run && mode === 'ko') { if (rec?.own && rec.talk) return rec.stop(); if (phase) return; return stop(); } resume = run && mode === 'en'; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e2) {} return start('ko'); }
+      if (h('[data-speak]')) { if (run && mode === 'ko') return stop(); if (own) { const f = $('#tkTyp'); f.hidden = false; return $('input', f).focus(); } resume = run && mode === 'en'; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e2) {} return start('ko'); }
       if ((b = h('[data-fs]'))) { big = Math.max(16, Math.min(44, big + +b.dataset.fs)); S.store.set('qa_cap', big); $('#tkCap').style.setProperty('--fs', big + 'px'); return bottom(true); }
       if ((b = h('[data-re]'))) { const l = cap.lines[+b.dataset.re]; b.textContent = '번역하는 중…'; l.ko = await tr(l.en, 'en', 'ko') || ''; l.bad = !l.ko; keep(); return redraw(+b.dataset.re); }
       if (h('[data-end]')) return openSave();
@@ -316,8 +318,12 @@
       if (h('[data-out]')) { if (/KAKAOTALK/i.test(UA)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); else copy(location.href, '주소를 복사했어요. 크롬이나 사파리에 붙여 넣어 주세요'); }
     });
     root.addEventListener('change', (e) => { if (e.target.id === 'tkMine') { mineOnly = e.target.checked; if (mineOnly && !S.getName()) S.askName().then(paintAsk); else paintAsk(); } });
+    // 받아쓰기로 한국어를 말하는 동안에는 자막을 잠시 쉬어요
+    let held = false, sent = false;
+    root.addEventListener('focusin', (e) => { if (e.target.closest('#tkTyp') && own && run) { held = true; stop(true); } });
+    root.addEventListener('focusout', (e) => { if (!e.target.closest('#tkTyp input') || sent || !held) return; setTimeout(() => { if (held && !$('#tkTyp input')?.value && document.activeElement?.closest?.('#tkTyp') == null) { held = false; if (active && tab === 'cap' && !run) start('en'); } }, 300); });
     root.addEventListener('submit', async (e) => {
-      e.preventDefault(); if (e.target.id === 'tkTyp') { const q = $('input', e.target), v = q.value.trim(); if (!v) return; q.value = ''; q.blur(); if (!cap) cap = newCap(); resume = run && mode === 'en'; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e2) {} return spoke(v); }
+      e.preventDefault(); if (e.target.id === 'tkTyp') { const q = $('input', e.target), v = q.value.trim(); if (!v) return; q.value = ''; sent = true; q.blur(); sent = false; if (!cap) cap = newCap(); resume = held || (run && mode === 'en'); held = false; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e2) {} return spoke(v); }
       const f = e.target.closest('.tk-type'); if (!f) return; const v = $('textarea', f).value.trim(), btn = $('button', f); if (!v) return;
       btn.disabled = true; btn.textContent = '바꾸는 중…'; const t = await tr(v, 'ko', 'en'); btn.disabled = false; btn.textContent = '영어로 바꾸기';
       if (!t) return S.toast('영어로 바꾸지 못했어요. 인터넷을 확인해 주세요'); deck.push({ ko: v, en: t }); show(deck.length - 1);
