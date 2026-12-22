@@ -355,7 +355,7 @@ body.mode-meetings .leaflet-control-container{display:none}
 .m-item.on .m-no{background:#c8102e;color:#fff}
 .m-meta b{display:block;font-size:14px;font-weight:700;line-height:1.35}
 .m-meta small{display:block;font-size:12px;color:var(--dim);margin-top:3px}
-.m-meta small.en{color:var(--faint);margin-top:1px}
+.m-meta small.en{padding:0;border:0;color:var(--faint);margin-top:1px}
 .m-item.on .m-meta small{color:#5b6577}
 .m-empty{padding:30px 10px;text-align:center;color:var(--dim)}
 .m-how{margin-top:auto;padding:14px;border-radius:14px;background:rgba(255,201,77,.08);border:1px solid rgba(255,201,77,.22);font-size:13px;line-height:1.55}

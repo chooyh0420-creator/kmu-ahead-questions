@@ -481,7 +481,8 @@
     Q.overview(true);
     window.dispatchEvent(new Event('qmap:redraw'));
   }
-  window.QSCHED = { enter, exit };
+  window.QSCHED = { enter, exit, P, DAYS, geom, legsOf };
+  $('#schFilm').addEventListener('click', () => { stopAll(); token++; window.QFILM?.open(); });
   addEventListener('keydown', e => {
     if (!body.classList.contains('mode-schedule')) return;
     const on = [...daysEl.querySelectorAll('.day')].findIndex(b => b.classList.contains('on'));

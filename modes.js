@@ -1,12 +1,13 @@
 (() => {
   'use strict';
   // 왼쪽 메뉴 전환 · left-menu mode switching
-  const MODES = ['questions', 'schedule', 'meetings', 'places', 'packing', 'photos', 'expense', 'reports'];
+  const MODES = ['questions', 'schedule', 'talk', 'meetings', 'places', 'packing', 'photos', 'expense', 'reports'];
   let mode = 'questions';
   function setMode(next) {
     if (!MODES.includes(next) || next === mode) return;
     if (window.QMAP?.isOpen()) window.QMAP.close();
     if (mode === 'schedule') window.QSCHED?.exit();
+    if (mode === 'talk') window.QTALK?.exit();
     if (mode === 'meetings') window.QMEET?.exit();
     if (mode === 'places') window.QPLACES?.exit();
     if (mode === 'packing') window.QPACK?.exit();
@@ -14,6 +15,7 @@
     if (mode === 'expense') window.QEXPENSE?.exit();
     if (mode === 'reports') window.QREPORTS?.exit();
     if (next === 'schedule') window.QSCHED?.enter();
+    if (next === 'talk') window.QTALK?.enter();
     if (next === 'meetings') window.QMEET?.enter();
     if (next === 'places') window.QPLACES?.enter();
     if (next === 'packing') window.QPACK?.enter();

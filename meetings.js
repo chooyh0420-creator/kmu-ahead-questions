@@ -110,12 +110,15 @@
     return { ko: m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`, en: m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min` };
   };
 
+  // 통역 메뉴에서 저장한 현장 자막([현장] …)은 회의 차수에 넣지 않아요
+  const isField = (r) => /^\[현장\]/.test(r.title);
+  const numOf = (r) => isField(r) ? 0 : rows.filter(x => !isField(x)).indexOf(r) + 1;
   function renderList() {
     if (!rows.length) { listEl.innerHTML = `<div class="m-empty">아직 올라온 회의가 없어요<br><small>No meeting notes yet</small></div>`; return; }
-    listEl.innerHTML = rows.map((r, i) => {
-      const d = fmtDate(r.date);
+    listEl.innerHTML = rows.map((r) => {
+      const d = fmtDate(r.date), n = numOf(r);
       return `<button class="m-item ${sel === r.id ? 'on' : ''}" data-id="${esc(r.id)}">
-        <span class="m-no">${i + 1}차<small>#${i + 1}</small></span>
+        <span class="m-no">${n ? `${n}차<small>#${n}</small>` : '🎧<small>현장</small>'}</span>
         <span class="m-meta"><b>${esc(r.title)}</b><small>${esc(d.ko)}${r.s ? ` · ${esc(r.s)}${r.e ? '–' + esc(r.e) : ''}` : ''}</small><small class="en">${esc(d.en)}</small></span>
       </button>`;
     }).reverse().join('');
@@ -125,21 +128,21 @@
     if (!r) { docEl.innerHTML = ''; return; }
     const d = fmtDate(r.date), t = dur(r.s, r.e);
     const ko = `<div class="m-col" lang="ko"><div class="m-colhd">한국어</div>${render(r.ko, true)}</div>`;
-    const en = r.en ? `<div class="m-col en" lang="en"><div class="m-colhd">English · machine-translated</div>${render(r.en, true)}</div>`
+    const en = isField(r) ? '' : r.en ? `<div class="m-col en" lang="en"><div class="m-colhd">English · machine-translated</div>${render(r.en, true)}</div>`
                     : `<div class="m-col en wait" lang="en"><div class="m-colhd">English</div><p>Translating… 영어 번역을 준비하고 있어요 (시트에서 자동 번역 중)</p></div>`;
     docEl.innerHTML = `
       <header class="m-head">
-        <div class="m-kicker">${i + 1}차 회의 · Meeting #${i + 1}</div>
+        <div class="m-kicker">${isField(r) ? '🎧 현장 자막 기록 · Live captions' : `${numOf(r)}차 회의 · Meeting #${numOf(r)}`}</div>
         <h2>${esc(r.title)}</h2>
         <div class="m-when">
           <span>📅 ${esc(d.ko)} <small>${esc(d.en)}</small></span>
           ${r.s ? `<span>🕓 ${esc(r.s)}${r.e ? ' – ' + esc(r.e) : ''}${t ? ` <small>${t.ko} · ${t.en}</small>` : ''}</span>` : ''}
         </div>
-        <div class="m-lang" role="tablist">
+        <div class="m-lang" role="tablist" ${isField(r) ? 'hidden' : ''}>
           ${[['ko', '한국어'], ['both', '함께 보기 · Both'], ['en', 'English']].map(([k, l]) => `<button data-lang="${k}" class="${lang === k ? 'on' : ''}">${l}</button>`).join('')}
         </div>
       </header>
-      <div class="m-body lang-${lang}">${ko}${en}</div>`;
+      <div class="m-body lang-${isField(r) ? 'ko' : lang}">${ko}${en}</div>`;
   }
   listEl.addEventListener('click', e => {
     const b = e.target.closest('.m-item'); if (!b) return;

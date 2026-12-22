@@ -36,7 +36,7 @@
     const r = await S.read(S.TAB.photo, null, '파일ID');
     if (r === null) { $('#phLive').textContent = '연결이 잠시 불안정해요 · Retrying'; $('#phLive').parentElement.classList.add('err'); return; }
     $('#phLive').parentElement.classList.remove('err');
-    rows = r.filter(x => x[0]).map(x => ({ id: x[0], album: x[1], name: x[2], caption: x[3], time: x[4], w: +x[5] || 0, h: +x[6] || 0, bytes: +x[7] || 0 }))
+    rows = r.filter(x => x[0]).map(x => ({ id: x[0], album: x[1], name: x[2], caption: x[3], time: x[4], w: +x[5] || 0, h: +x[6] || 0, bytes: +x[7] || 0, place: x[8] || '', taken: x[9] || '' }))
       .sort((a, b) => String(b.time).localeCompare(String(a.time)));
     // 시트에 들어온 사진은 '올리는 중' 목록에서 빼기
     const done = new Set(rows.map(p => p.name + '|' + p.album + '|' + p.bytes));
@@ -96,10 +96,48 @@
     return { b64, w, h, bytes: blob.size, url: URL.createObjectURL(blob) };
   }
 
+  /* 사진 속 정보(찍은 시각·위치)로 방문지를 찾아요. 위치 좌표 자체는 저장하지 않고 '스탠퍼드' 같은 장소 이름만 남겨요 */
+  async function exif(file) {
+    try {
+      const u = new Uint8Array(await file.slice(0, 1500000).arrayBuffer()); let p = -1;
+      for (let i = 0; i < u.length - 14; i++) if (u[i] === 69 && u[i + 1] === 120 && u[i + 2] === 105 && u[i + 3] === 102 && !u[i + 4] && !u[i + 5] && (u[i + 6] === 73 || u[i + 6] === 77) && u[i + 6] === u[i + 7]) { p = i + 6; break; }
+      if (p < 0) return {};
+      const v = new DataView(u.buffer, p), le = u[p] === 73, g2 = (o) => v.getUint16(o, le), g4 = (o) => v.getUint32(o, le);
+      const ifd = (o) => { const m = {}; for (let i = 0, n = g2(o); i < n; i++) { const e = o + 2 + i * 12; m[g2(e)] = e; } return m; };
+      const str = (e) => { const n = g4(e + 4), o = n > 4 ? g4(e + 8) : e + 8; let s = ''; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(o + i)); return s; };
+      const deg = (e) => { const o = g4(e + 8), r = (k) => g4(o + k * 8) / (g4(o + k * 8 + 4) || 1); return r(0) + r(1) / 60 + r(2) / 3600; };
+      const a = ifd(g4(4)), out = {};
+      if (a[0x8769]) { const x = ifd(g4(a[0x8769] + 8)), e = x[0x9003] || x[0x9004]; if (e) { const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(str(e)); if (m) out.t = { y: +m[1], m: +m[2], d: +m[3], min: +m[4] * 60 + +m[5], s: `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` }; } }
+      if (a[0x8825]) { const x = ifd(g4(a[0x8825] + 8)); if (x[2] && x[4]) { const la = deg(x[2]) * (x[1] && str(x[1])[0] === 'S' ? -1 : 1), lo = deg(x[4]) * (x[3] && str(x[3])[0] === 'W' ? -1 : 1); if (la || lo) out.ll = [la, lo]; } }
+      return out;
+    } catch (e) { return {}; }
+  }
+  const dayOf = (al) => window.QSCHED?.DAYS?.find(d => d.d === al);
+  const stopsOf = (al) => { const d = dayOf(al); return d ? [...new Set([...d.route, ...d.items.map(i => i.at)].filter(Boolean))] : []; };
+  const tripDay = (t) => t && t.y === 2027 && t.m === 1 && t.d >= 19 && t.d <= 28 ? `1/${t.d}` : '';
+  function guess(al, x) {
+    const d = dayOf(al), P = window.QSCHED?.P; if (!d || !P) return '';
+    if (x.ll) {
+      const near = stopsOf(al).map(k => [k, Math.hypot(P[k].ll[0] - x.ll[0], (P[k].ll[1] - x.ll[1]) * 0.79) * 111]).sort((a, b) => a[1] - b[1])[0];
+      return near && near[1] < 4 ? near[0] : '';
+    }
+    if (x.t && tripDay(x.t) === al) {          // 위치가 없으면 그 시각의 일정으로
+      const at = d.items.filter(i => i.at && /^\d/.test(i.t)).map(i => { const m = (s) => { const q = /(\d+):(\d+)/.exec(s); return q ? +q[1] * 60 + +q[2] : 0; }; const s = m(i.t); return { k: i.at, s, e: /^~/.test(i.te) ? m(i.te) : s + 60 }; }).find(i => x.t.min >= i.s - 20 && x.t.min <= i.e + 30);
+      return at ? at.k : '';
+    }
+    return '';
+  }
+  function placeOpts() {
+    const box = $('#phUp'), al = box.querySelector('[name=al]').value, ks = stopsOf(al), P = window.QSCHED?.P || {};
+    box.querySelector('[data-plw]').hidden = !ks.length;
+    box.querySelector('[name=pl]').innerHTML = '<option value="auto">자동으로 찾기 (사진 정보 이용)</option>' + ks.map(k => `<option value="${k}">${esc(P[k].ko)}</option>`).join('') + '<option value="">정하지 않음</option>';
+  }
+
   function openUpload(files) {
     const box = $('#phUp');
     box.querySelector('[data-files]').textContent = `${files.length}장 선택됨`;
-    box.querySelector('select').value = album !== 'all' ? album : defaultAlbum();
+    box.querySelector('[name=al]').value = album !== 'all' ? album : defaultAlbum(); placeOpts();
+    if (album === 'all') exif(files[0]).then(x => { const d = tripDay(x.t); if (d && box._files === files) { box.querySelector('[name=al]').value = d; placeOpts(); } });
     box.querySelector('input[name=cap]').value = '';
     box._files = files; box.classList.add('show');
   }
@@ -107,16 +145,16 @@
   async function doUpload() {
     const box = $('#phUp'); const files = box._files || [];
     const nm = await S.ensureName(); if (!nm) return;
-    const al = box.querySelector('select').value, cap = box.querySelector('input[name=cap]').value.trim().slice(0, 300);
+    const al = box.querySelector('[name=al]').value, pl = stopsOf(al).length ? box.querySelector('[name=pl]').value : '', cap = box.querySelector('input[name=cap]').value.trim().slice(0, 300);
     box.classList.remove('show');
     let okN = 0, bad = 0;
     for (const f of files) {
       if (!/^image\//.test(f.type) && !/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)) { bad++; continue; }
-      let s;
+      let s; const x = await exif(f), place = pl === 'auto' ? guess(al, x) : pl;
       try { s = await shrink(f); } catch (e) { bad++; continue; }
       const p = { tmp: Math.random(), url: s.url, album: al, name: nm, caption: cap, bytes: s.bytes, state: 'up', t: Date.now() };
       pending.unshift(p); paint();
-      const r = await S.post({ action: 'photo', name: nm, album: al, caption: cap, mime: 'image/jpeg', data: s.b64, w: s.w, h: s.h });
+      const r = await S.post({ action: 'photo', name: nm, album: al, caption: cap, mime: 'image/jpeg', data: s.b64, w: s.w, h: s.h, place, taken: x.t ? x.t.s : '' });
       p.state = r.ok ? 'sent' : 'fail'; if (r.ok) okN++; paint();
     }
     if (bad) S.toast(`${bad}장은 이 기기에서 열 수 없는 형식이라 건너뛰었어요 (JPG로 바꿔 올려 주세요)`);
@@ -129,7 +167,7 @@
     lbIndex = i; const p = viewList[i]; if (!p) return;
     const lb = $('#phLb');
     lb.querySelector('img').src = big(p.id);
-    lb.querySelector('.lb-cap').innerHTML = `<b>${esc(p.name)}</b> · ${esc(albumName(p.album))}${p.caption ? `<br>${esc(p.caption)}` : ''}<small>${esc(S.ago(p.time))}</small>`;
+    lb.querySelector('.lb-cap').innerHTML = `<b>${esc(p.name)}</b> · ${esc(albumName(p.album))}${p.place && window.QSCHED?.P?.[p.place] ? ' · 📍' + esc(window.QSCHED.P[p.place].ko) : ''}${p.caption ? `<br>${esc(p.caption)}` : ''}<small>${esc(S.ago(p.time))}</small>`;
     lb.querySelector('[data-dl]').href = down(p.id);
     lb.querySelector('[data-del]').hidden = p.name !== S.getName();
     lb.querySelector('.lb-n').textContent = `${i + 1} / ${viewList.length}`;
@@ -164,6 +202,7 @@
           <div class="chips" id="phAlbums"></div>
           <div class="ph-tools">
             <select id="phWho" aria-label="올린 사람"></select>
+            <button class="btn-film" type="button" data-film>🎬 여정 영상</button>
             <button class="btn-main" type="button" data-up>+ 사진 올리기</button>
           </div>
         </div>
@@ -174,7 +213,8 @@
       <div class="ph-up" id="phUp" role="dialog" aria-modal="true">
         <div class="ph-up-card">
           <h3>사진 올리기 <small data-files></small></h3>
-          <label>앨범<select>${ALBUMS.map(([k, ko]) => `<option value="${esc(k)}">${esc(ko)}</option>`).join('')}</select></label>
+          <label>앨범<select name="al">${ALBUMS.map(([k, ko]) => `<option value="${esc(k)}">${esc(ko)}</option>`).join('')}</select></label>
+          <label data-plw>장소 <small>(여정 영상에서 이 장소에 도착하면 펼쳐져요)</small><select name="pl"></select></label>
           <label>한 줄 설명 <small>(선택)</small><input name="cap" maxlength="300" placeholder="예: 스탠퍼드 HAI 세미나실"></label>
           <div class="ph-up-btns"><button type="button" class="lnk" data-cancel>취소</button><button type="button" class="btn-main" data-go>올리기</button></div>
         </div>
@@ -189,6 +229,7 @@
     const paintMe = () => { const n = S.getName(); $('#phMe').innerHTML = n ? `나 <b>${esc(n)}</b> <i>✎</i>` : '이름 정하기 <i>✎</i>'; };
     root.addEventListener('click', async (e) => {
       const t = e.target;
+      if (t.closest('[data-film]')) return window.QFILM?.open();
       if (t.closest('[data-up]')) { if (!(await S.ensureName())) return; return $('#phFile').click(); }
       const a = t.closest('#phAlbums button'); if (a) { album = a.dataset.al; return paint(); }
       const f = t.closest('.ph[data-i]'); if (f) return openLb(+f.dataset.i);
@@ -200,6 +241,7 @@
       if (t.closest('[data-next]')) return stepLb(1);
       if (t.closest('[data-del]')) return delCur();
     });
+    $('#phUp [name=al]').addEventListener('change', placeOpts);
     $('#phWho').addEventListener('change', (e) => { who = e.target.value; paint(); });
     $('#phFile').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) openUpload(fs); });
     addEventListener('keydown', (e) => {
