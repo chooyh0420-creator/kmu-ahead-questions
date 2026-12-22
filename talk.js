@@ -55,6 +55,7 @@
   function say(text, onend) {
     if (!('speechSynthesis' in window)) { S.toast('이 브라우저는 읽어 주기를 지원하지 않아요. 크롬이나 사파리로 열어 주세요'); onend && onend(); return; }
     speechSynthesis.cancel(); $$('.tk-say.on').forEach(b => b.classList.remove('on'));
+    if (voices.length && !bestVoice() && !say.told) { say.told = 1; S.toast('이 브라우저에는 영어 음성이 없어서 발음이 어색할 수 있어요. 휴대폰이나 크롬에서 들어 보세요'); }
     const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate; const v = bestVoice(); if (v) u.voice = v;
     let done = false; const fin = () => { if (done) return; done = true; $$('.tk-say.on').forEach(b => b.classList.remove('on')); onend && onend(); };
     u.onend = fin; u.onerror = fin; setTimeout(fin, 2500 + text.length * 130 / rate);

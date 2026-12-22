@@ -21,7 +21,34 @@
 
   /* ── 시트 읽기 · read a tab (JSONP). 탭이 아직 없으면 빈 목록 ──
      구글은 없는 탭 이름을 주면 첫 번째 탭을 대신 돌려줘요 → head(첫 칸 제목)로 맞는 탭인지 확인 */
-  function read(sheet, sheetId, head) {
+  // 누가 시트에서 '필터'를 걸면 JSONP로는 걸러진 줄만 와요 → 사람이 자주 걸러 보는 탭은 필터와 상관없이 전부 오는 CSV로 먼저 읽고, 안 되면 JSONP로
+  const GID = { '①기존질문': 918804384, '②합친질문': 2094038432, '③인터넷조사': 570353913, '④현장질문(알짜)': 1330926757, '질문 입력': 111101106, '경비': 509726307, '보고서': 1475019517, '사진': 50905437 };
+  function csv(t) {
+    const out = [[]]; let f = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { out[out.length - 1].push(f); f = ''; }
+      else if (c === '\n') { out[out.length - 1].push(f); f = ''; out.push([]); }
+      else if (c !== '\r') f += c;
+    }
+    out[out.length - 1].push(f); return out;
+  }
+  async function readAll(sheet, sheetId, head) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
+    try {
+      const r = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId || SHEET_ID}/export?format=csv&gid=${GID[sheet]}&_=${Date.now()}`, { signal: ac.signal });
+      if (!r.ok || !/csv/.test(r.headers.get('content-type') || 'csv')) return null;
+      const rows = csv((await r.text()).replace(/^\ufeff/, '')), h = (rows.shift() || [''])[0].trim();
+      if (head && h !== head) return null;
+      return rows.filter(x => x.some(c => c !== ''));
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  async function read(sheet, sheetId, head) {
+    return (GID[sheet] ? await readAll(sheet, sheetId, head) : null) || readQ(sheet, sheetId, head);
+  }
+  function readQ(sheet, sheetId, head) {
     return new Promise((resolve) => {
       const cb = '__q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const s = document.createElement('script');
