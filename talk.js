@@ -56,11 +56,15 @@
   }
   let rate = +(S.store.get('qa_rate') || 0.9);
   // 준비된 문장은 원어민 음성 파일로, 그때그때 만든 문장은 기기의 목소리로 읽어요
-  const VO = new Set(D.vo || []), voKey = (t) => ('0000000' + hash(t).toString(16)).slice(-8); let vo = null;
-  function say(text, onend) {
-    const k = voKey(text); hush(); if (!VO.has(k)) return sayTTS(text, onend);
-    $$('.tk-say.on').forEach(b => b.classList.remove('on')); vo = vo || new Audio(); vo.src = `voice/${k}.mp3`; vo.playbackRate = vo.defaultPlaybackRate = rate / 0.9;
-    vo.onended = () => { $$('.tk-say.on').forEach(b => b.classList.remove('on')); onend && onend(); }; vo.onerror = () => sayTTS(text, onend); vo.play().catch((e) => { if (e.name !== 'AbortError') sayTTS(text, onend); });
+  const VO = D.vo || {}, voKey = (t) => ('0000000' + hash(t).toString(16)).slice(-8), packs = {}, SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; let vo = null, voNo = 0;
+  const pack = (n) => packs[n] ||= fetch(`voice-${n}.bin`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => (packs[n].b = b)).catch(() => { delete packs[n]; return null; });
+  const warm = () => [...new Set(deck.map(d => VO[voKey(d.en)]?.[0]).filter(Boolean))].forEach(pack);      // 보이는 문장의 음성을 미리 받아 둬요
+  async function say(text, onend) {
+    const v = VO[voKey(text)]; hush(); if (!v) return sayTTS(text, onend);
+    const no = ++voNo, off = () => $$('.tk-say.on').forEach(b => b.classList.remove('on')), tts = () => { if (no === voNo) sayTTS(text, onend); }; off(); vo = vo || new Audio();
+    let buf = packs[v[0]]?.b; if (!buf) { vo.src = SILENT; vo.play().catch(() => {}); buf = await pack(v[0]); if (no !== voNo) return; if (!buf) return tts(); }      // 아이폰은 누르는 순간 재생을 시작해 둬야 소리가 나요
+    if (vo._u) URL.revokeObjectURL(vo._u); vo.src = vo._u = URL.createObjectURL(new Blob([buf.slice(v[1], v[1] + v[2])], { type: 'audio/mpeg' })); vo.playbackRate = vo.defaultPlaybackRate = rate / 0.9;
+    vo.onended = () => { off(); onend && onend(); }; vo.onerror = tts; vo.play().catch((e) => { if (e.name !== 'AbortError') tts(); });
   }
   function sayTTS(text, onend) {
     if (!('speechSynthesis' in window)) { S.toast('이 브라우저는 읽어 주기를 지원하지 않아요. 크롬이나 사파리로 열어 주세요'); onend && onend(); return; }
@@ -71,7 +75,7 @@
     u.onend = fin; u.onerror = fin; setTimeout(fin, 2500 + text.length * 130 / rate);
     speechSynthesis.speak(u);
   }
-  const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} if (vo) { vo.onended = vo.onerror = null; vo.pause(); } };
+  const hush = () => { voNo++; try { speechSynthesis.cancel(); } catch (e) {} if (vo) { vo.onended = vo.onerror = null; vo.pause(); } };
 
   /* ── ① 질문 목록 ── */
   async function loadQs() {
@@ -99,7 +103,7 @@
     const blocks = [own.length ? `<h3 class="tk-h">${esc(orgName(org))}에 물어볼 것</h3>` + own.map(card).join('') : '', com.length ? '<h3 class="tk-h">어느 기관에나 물어볼 것</h3>' + com.map(card).join('') : ''].join('');
     $('#tkBody').innerHTML = `<div class="chips tk-orgs">${ORGS.map(o => `<button type="button" data-org="${o[0]}" class="${o[0] === org ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
       <label class="tk-mine"><input type="checkbox" id="tkMine" ${mineOnly ? 'checked' : ''}> 내 질문만 보기</label>${blocks || '<p class="tk-none">여기에 해당하는 질문이 없어요</p>'}${typeBox()}`;
-    fillAuto();
+    fillAuto(); warm();
   }
   const row = (i) => `<div class="tk-row" data-i="${i}"><button type="button" class="tk-txt" data-show="${i}"><span class="ko">${esc(deck[i].ko)}</span><span class="e" lang="en">${deck[i].en ? esc(deck[i].en) : '영어로 바꾸는 중…'}</span></button><button type="button" class="tk-say" data-say="${i}" aria-label="영어로 읽어 주기">🔊</button></div>`;
   async function fillAuto() {
@@ -113,7 +117,7 @@
   /* ── ③ 자주 쓰는 말 ── */
   function paintPh() {
     deck = [];
-    $('#tkBody').innerHTML = D.ph.map(g => `<h3 class="tk-h">${esc(g[0])}</h3><article class="tk-q">${g[1].map(p => { const i = deck.push({ ko: p[0], en: p[1] }) - 1; return row(i); }).join('')}</article>`).join('') + typeBox();
+    $('#tkBody').innerHTML = D.ph.map(g => `<h3 class="tk-h">${esc(g[0])}</h3><article class="tk-q">${g[1].map(p => { const i = deck.push({ ko: p[0], en: p[1] }) - 1; return row(i); }).join('')}</article>`).join('') + typeBox(); warm();
   }
 
   /* ── 크게 보여 주기 ── */

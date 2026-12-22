@@ -20,7 +20,7 @@
   let cpuOnly = !MOBILE;      // PC 내장 그래픽은 다른 작업과 겹치면 멈칫해서 CPU로 돌려요
   function model(k) {
     if (asr[k]) return asr[k]; const o = asr[k] = { on: null };
-    const w = worker({ t: 'asr', lang: 'en', cpu: cpuOnly, n: k === 'f' ? 6 : 4 }, (d) => { if (d.t === 'load') { if (k === 'f') QASR.onprogress?.(d.pct, d.mb); } else o.on?.(d); });
+    const w = worker({ t: 'asr', lang: 'en', cpu: cpuOnly, n: k === 'f' ? 8 : 4 }, (d) => { if (d.t === 'load') { if (k === 'f') QASR.onprogress?.(d.pct, d.mb); } else o.on?.(d); });
     o.w = w.w; o.p = w.ready.then(d => { o.ok = true; o.dev = d.dev; o.threads = d.threads; if (k === 'f') QASR.onprogress?.(null, 0); return o; }, e => { delete asr[k]; if (k === 'f') QASR.onprogress?.(null, 0); throw e; }); return o;
   }
   async function openMic() {
@@ -63,8 +63,8 @@
       if (!this.talk) { this.pre.push(a); if (this.pre.length > 12) this.pre.shift(); if (p > .5) { this.talk = true; this.seg = this.pre; this.pr = this.seg.map(() => 1); this.pre = []; this.sil = 0; this.seen = 0; this.sid++; } return; }
       this.seg.push(a); this.pr.push(p); this.sil = p < .35 ? this.sil + 1 : 0; const dur = this.seg.length * MS, gap = this.sil * MS;
       if (gap > (dur < 2500 ? 650 : dur < 6000 ? 420 : 260)) this._cut(this.seg.length, true);
-      else if (dur > 9500) {        // 쉬지 않고 말하면 가장 조용한 틈에서 끊어요
-        const n = this.seg.length, from = n - Math.round(4000 / MS); let b = n, bv = 9; for (let i = from; i < n - 6; i++) { const q = this.pr[i - 1] + this.pr[i] + this.pr[i + 1]; if (q < bv - .01) { bv = q; b = i; } } this._cut(b, false);
+      else if (dur > 7500) {        // 쉬지 않고 말하면 가장 조용한 틈에서 끊어요
+        const n = this.seg.length, from = n - Math.round(3200 / MS); let b = n, bv = 9; for (let i = from; i < n - 6; i++) { const q = this.pr[i - 1] + this.pr[i] + this.pr[i + 1]; if (q < bv - .01) { bv = q; b = i; } } this._cut(b, false);
       }
       this._pump();
     }
